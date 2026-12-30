@@ -106,7 +106,7 @@ export function serializeState(game) {
   const grid = Array.from({ length: game.gridSize }, (_, i) => {
     const el    = document.getElementById('space-' + i);
     const owner = game.playerKeys.find(pk => el.classList.contains(pk)) ?? null;
-    const units = parseInt(el.querySelector('h2').textContent.trim(), 10);
+    const units = parseInt(el.querySelector('.crew').textContent.trim(), 10);
     return { owner, units };
   });
 

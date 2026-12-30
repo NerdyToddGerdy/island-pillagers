@@ -2,6 +2,33 @@
 
 All notable changes to GerdQuest: Isle Raid are documented here.
 
+## [2.0.0] - 2026-12-29
+
+### Added
+- The board is drawn as a sea chart: generated islands with coasts, shallows and flags, joined by dotted routes that show exactly who can raid whom in every shape
+- Exact odds. Picking an island labels each target with the chance of taking it, computed from the full dice distributions
+- Raids play out: a longboat crosses the route, dice tumble as real dice, the flag goes up or the island holds. All of it is off under `prefers-reduced-motion`
+- Islands that can raid are ringed, and the End button only takes the lead once there is nothing better to do
+- Setup screen, opened at load and from New game. Choices are remembered between visits
+- Islands are keyboard-operable and labelled for screen readers
+- `Game` takes an injectable RNG
+
+### Changed
+- Changing a setting no longer restarts the game in progress; it applies when you press Start the raid
+- Player 2 defaults to a medium bot. Choose Person for a shared screen
+- The sea fills its side of the window in landscape. Phones now fit the whole game on one screen instead of scrolling
+- Tapping another of your islands switches the raider instead of being ignored
+
+### Fixed
+- Islands and the End button could be clicked during a bot's turn, playing it for the bot
+- Crew counts went stale after a failed raid and while rebuilding
+- The round counter was not reset by a new game
+- Losing to a bot announced that the map was yours; losing your last island to one of several bots announced nothing
+- "Holds every island" was shown when unclaimed islands remained
+
+### Removed
+- sweetalert2, replaced by native `<dialog>`. The game now has no third-party script
+
 ## [1.8.1] - 2026-08-05
 
 ### Changed

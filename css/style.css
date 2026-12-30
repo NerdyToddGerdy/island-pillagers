@@ -85,21 +85,19 @@
      uses a deepened variant. Surfaces and borders still use --danger. */
   --danger-deep: #6e2412;
 
-  /* Derived from the tokens above; alpha variants CSS can't mix inline. */
-  --setup-group-bg:       rgba(255, 255, 255, 0.05);
-  --setup-group-border:   rgba(184, 134, 47, 0.28);
-  --setup-label-color:    rgba(224, 172, 72, 0.75);
-  --footer-text:          rgba(233, 221, 194, 0.45);
-  --footer-link:          var(--gold-bright);
-  --version-color:        rgba(224, 172, 72, 0.70);
-  --version-border:       rgba(184, 134, 47, 0.35);
-  --version-hover-color:  var(--gold-bright);
-  --version-hover-border: var(--gold);
-
-  /* Fixed-width flanks of the one-screen grid; the map takes the rest. */
-  --col-word: 260px;
-  --col-side: 310px;
+  /* Isle Raid's own: land and crews. --cloth is the flag, sail, die and
+     score colour; --soil is the same crew's ground, a step darker so the
+     flag and the number both stand off it. */
+  --land-free:  #35a25c;
+  --sand:       #ecd9a4;
+  --edge:       rgba(184, 134, 47, 0.4);
 }
+
+.player1 { --cloth: #a9bfcc; --soil: #66808f; }
+.player2 { --cloth: #e05530; --soil: #bd3f1e; }
+.player3 { --cloth: #22d3ee; --soil: #13899f; }
+.player4 { --cloth: #c084fc; --soil: #8544c4; }
+.nobody  { --cloth: #e9ddc2; }
 
 /* §3: the focus ring is always visible and never removed. */
 :focus-visible {
@@ -107,783 +105,336 @@
   outline-offset: 2px;
 }
 
-/* ── One-screen shell ──────────────────────────────────────
-   The whole game fits the viewport: the body never scrolls, and
-   every region that can outgrow its cell scrolls inside itself.
-   Below 680px this is abandoned deliberately — see the phone
-   breakpoint, where stacking and scrolling beat cramming.     */
-body{
-  background: linear-gradient(to bottom, var(--bg-1), var(--bg-0));
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+/* ── Shell ─────────────────────────────────────────────────
+   One screen in both orientations; the body never scrolls. Portrait
+   stacks and gives the sea the height left over. Landscape (below)
+   gives the sea the full height and stacks the rest beside it.      */
+body {
   margin: 0;
   height: 100dvh;
   overflow: hidden;
-  font-family: var(--font-body);
-}
-/* ── Wordmark (bible §2) ───────────────────────────────────
-   One <h1> holding both halves, so the accessible name and the
-   document title are the complete phrase. The series prefix is
-   small, uppercase and letter-spaced above the installment name,
-   which takes the display size. The prefix is constant across
-   GerdQuest titles; only the second line changes.
-
-   The full title always travels together — a live Google Play
-   island-conquest game owns the bare name "Isle Raid" (#43).   */
-.wordmark {
-  grid-area: word;
-  align-self: center;
-  text-align: center;
-  min-width: 0;
-}
-.wordmark h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 2.1rem;
-  font-weight: 400;
-  line-height: 1.1;
-  color: var(--gold-bright);
-  text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.7);
-}
-.wordmark h1 small {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 0.34em;
-  font-weight: 400;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;          /* balances the trailing letter-space */
-  text-transform: uppercase;
-  color: var(--gold);
-  text-shadow: none;
-  margin-bottom: 0.5em;
-}
-.wordmark img {
-  width: 66px;
-  vertical-align: middle;
-  margin-right: 10px;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
-}
-/* The cell the map lives in. `container-type: size` makes its own
-   measured width and height queryable as cqw/cqh, which is what lets
-   the square board pick the smaller of the two in pure CSS — no
-   resize listener, no magic number for the chrome above it. */
-.map-area {
-  grid-area: map;
-  container-type: size;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-.map{
-  padding: clamp(10px, 3cqmin, 28px);
-  box-sizing: border-box;
-  background: var(--map-bg);
-  position:relative;
-  width:  min(100cqw, 100cqh);
-  height: min(100cqw, 100cqh);
-  border-radius: 5%;
-  display: grid;
-  grid-template-columns: repeat(var(--grid-cols, 4), 1fr);
-  gap: clamp(5px, 1.4cqmin, 12px);
-  align-content: center;
-  margin: 0;
-  overflow: hidden;
+  background: var(--bg-1);
+  color: var(--parchment);
+  font: 1rem/1.4 var(--font-body);
 }
 .container {
   display: grid;
-  grid-template-columns: minmax(0, var(--col-word)) minmax(0, 1fr) var(--col-side);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "word top  top"
-    "map  map  side"
-    "foot foot foot";
-  gap: 6px 14px;
   height: 100dvh;
-  max-width: 1600px;
-  margin: 0 auto;
-  box-sizing: border-box;
-  padding: 8px 14px 4px;
+  grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
 
-#top-bar {
-  grid-area: top;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.space {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 40% 35%, #3ecf7a, #1a6e3a);
-  border-radius: 20%;
-  box-shadow: 0 0 0 3px rgba(210, 180, 120, 0.5),
-              5px 6px 18px rgba(0, 0, 0, 0.55);
-  text-align: center;
-  cursor:pointer;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-.space h2 {
-  margin: 0;
-  /* Scales with the board, so a 6×6 on a short screen still reads as
-     a number rather than overflowing its island. */
-  font-size: clamp(0.8rem, calc(14cqmin / var(--grid-cols, 4)), 1.9rem);
-  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.7);
-  color: #f0ece0;
-  /* A number the player counts — §3 wants these mono and tabular. */
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-/* Unclaimed islands still show their garrison — §5.4 wants the
-   bookkeeping visible — but a mono 0 reads as data where the old
-   display face rendered it as a decorative dot. Dim it so the eye
-   finds the islands that actually hold units first. */
-.space:not(.player1):not(.player2):not(.player3):not(.player4) h2 {
-  opacity: 0.4;
-  font-weight: 400;
-}
-
-.player1{
-  background: radial-gradient(circle at 40% 35%, #a0b4c0, #3a5260);
-  box-shadow: 0 0 0 3px rgba(160, 180, 192, 0.5), 5px 6px 18px rgba(0,0,0,0.55);
-}
-.player2{
-  background: radial-gradient(circle at 40% 35%, #e05530, #7a1a08);
-  box-shadow: 0 0 0 3px rgba(224, 85, 48, 0.5), 5px 6px 18px rgba(0,0,0,0.55);
-}
-.player3 {
-  background: radial-gradient(circle at 40% 35%, #22d3ee, #0e7490);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.5), 5px 6px 18px rgba(0,0,0,0.55);
-}
-.player4 {
-  background: radial-gradient(circle at 40% 35%, #c084fc, #581c87);
-  box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.5), 5px 6px 18px rgba(0,0,0,0.55);
-}
-
-.button {
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: 0;
-  border: none;
-  border-bottom: 3px solid black;
-  text-align: center;
-  padding: 22px 15px;
-  cursor: pointer;
-  background-color: var(--parchment-2);
-  color: var(--ink);
-  box-shadow: inset 0 0 24px 2px rgba(0, 0, 0, 0.65);
-  font-family: var(--font-display);
-  font-size: 1.15em;
-  letter-spacing: 0.04em;
-  transition: background-color 0.15s, box-shadow 0.15s;
-}
-.button:hover {
-  background-color: var(--parchment);
-  box-shadow: inset 0 0 24px 2px rgba(0, 0, 0, 0.5),
-              0 0 12px rgba(184, 134, 47, 0.45);
-}
-.clicked-space{
-  box-shadow: 0 0 0 3px white, 0 0 20px rgba(255, 255, 255, 0.6),
-              5px 6px 18px rgba(0, 0, 0, 0.55);
-}
-.new-space{
-  border: 3px solid var(--gold-bright);
-  box-shadow: 0 0 14px rgba(224, 172, 72, 0.5), 5px 6px 18px rgba(0, 0, 0, 0.55);
-}
-
-/* Parchment panels. `color-scheme: dark` makes the UA default text
-   colour white, so anything sitting on parchment must set ink itself. */
-.turns, .scores, .rules {
-  color: var(--ink);
-}
-
-.turns{
-  width: 100%;
-  box-sizing: border-box;
-  background: url(../images/largeimage.jpg);
-  border: none;
-  border-bottom: 3px solid black;
-  text-align: center;
-  padding: 12px 15px;
-}
-
-/* Player color indicator on the turns panel */
-.turns[data-player="player1"] {
-  box-shadow: inset 0 0 0 10px slategrey;
-}
-.turns[data-player="player2"] {
-  box-shadow: inset 0 0 0 10px #673131;
-}
-.turns[data-player="player3"] {
-  box-shadow: inset 0 0 0 10px #0e7490;
-}
-.turns[data-player="player4"] {
-  box-shadow: inset 0 0 0 10px #581c87;
-}
-
-#round-counter {
-  color: var(--ink);
-  font-size: 0.8em;
-  padding: 4px 0 0;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.side-bar{
-  grid-area: side;
-  border: 3px solid var(--gold);
-  display: flex;
-  margin: 0;
-  border-radius: 10px;
-  flex-direction: column;
-  justify-content: flex-start;
-  align-self: stretch;
-  width: auto;
-  min-height: 0;
-  /* Taller than its cell on a short screen — scroll here, not the page. */
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.button:active {
-  background-color: var(--gold);
-  color: var(--bg-0);
-  transform: translateY(3px);
-  box-shadow: inset 0 0 18px 2px rgba(0, 0, 0, 0.5);
-}
-
-.scores{
-  width: 100%;
-  box-sizing: border-box;
-  background: url(../images/largeimage.jpg);
-  border: none;
-  border-bottom: 3px solid black;
-  text-align: center;
-  padding: 12px 15px;
-  /* Unit totals — counted, so mono. */
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.85em;
-}
-
-.rules{
-  width: 100%;
-  box-sizing: border-box;
-  /* Takes the slack so the parchment runs to the foot of the sidebar. */
-  flex: 1 1 auto;
-  min-height: 120px;
-  background: url(../images/largeimage.jpg);
-  border: none;
-  text-align: center;
-  padding: 10px 15px;
-}
-
-#warning {
-  width: 100%;
-  box-sizing: border-box;
-  background: url(../images/largeimage.jpg);
-  border: 2px solid rgba(166, 60, 29, 0.75);
-  text-align: center;
-  padding: 10px 15px;
-  color: var(--danger-deep);
-  font-size: 1.05em;
-  animation: warning-fade-in 0.2s ease,
-             warning-blink   0.4s ease 0.2s 5;
-}
-
-@keyframes warning-fade-in {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes warning-blink {
-  0%, 100% { border-color: rgba(166, 60, 29, 0.75); }
-  50%       { border-color: rgba(166, 60, 29, 0.05); }
-}
-
-#dice-result {
-  width: 100%;
-  box-sizing: border-box;
-  background: url(../images/largeimage.jpg);
-  border: none;
-  border-bottom: 3px solid black;
-  text-align: center;
-  padding: 10px 15px;
-  font-size: 0.8em;
-  color: var(--ink);
-  /* Dice totals — counted, so mono. */
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-#dice-attacker,
-#dice-defender {
-  margin: 4px 0;
-}
-
-#dice-outcome {
-  font-weight: bold;
-  margin-top: 6px;
-  color: var(--ink);
-}
-/* Red is reserved for harm — a raid that failed. */
-#dice-outcome.held {
-  color: var(--danger-deep);
-}
-
-#setup {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 6px;
-  padding: 0;
-  margin: 0;
-}
-
-.setup-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  background: var(--setup-group-bg);
-  border: 1px solid var(--setup-group-border);
-  border-radius: 8px;
-  padding: 6px 10px 8px;
-}
-
-.setup-label {
-  font-family: var(--font-mono);
-  font-size: 0.7em;
-  color: var(--setup-label-color);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.setup-btns {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-/* Shared button base — all types consolidated */
-.size-btn, .player-btn, .shape-btn, .island-btn, .bot-btn {
-  font-family: var(--font-display);
-  font-size: 0.85em;
-  padding: 5px 14px;
-  background-color: var(--parchment-2);
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  box-shadow: inset 0 0 8px 1px rgba(0,0,0,0.5);
-  color: var(--ink);
-}
-.size-btn:hover, .player-btn:hover, .shape-btn:hover, .island-btn:hover, .bot-btn:hover {
-  background-color: var(--gold);
-  color: var(--bg-0);
-}
-.size-btn:active, .player-btn:active, .shape-btn:active, .island-btn:active, .bot-btn:active {
-  transform: translate(2px, 2px);
-}
-.size-btn.active, .player-btn.active, .shape-btn.active, .island-btn.active, .bot-btn.active {
-  background-color: var(--gold);
-  color: var(--bg-0);
-}
-
-.bot-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.bot-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 5px;
-}
-
-.bot-player-label {
-  font-family: var(--font-mono);
-  font-size: 0.8em;
-  font-weight: bold;
-  width: 22px;
-  text-align: right;
-  flex-shrink: 0;
-}
-.bot-p2 { color: #8a5050; }
-.bot-p3 { color: #3d7a4a; }
-.bot-p4 { color: #6b4a8a; }
-
-/* ── Score bar ─────────────────────────────────── */
-#score-bar {
-  display: flex;
-  flex: 0 0 auto;
-  height: 12px;
-  border-radius: 4px;
-  overflow: hidden;
-  margin: 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-}
-
-.score-segment {
-  height: 100%;
-  width: 0;
-  transition: width 0.4s ease;
-}
-
-#seg-player1 { background: linear-gradient(90deg, #3a5260, #a0b4c0); }
-#seg-player2 { background: linear-gradient(90deg, #7a1a08, #e05530); }
-#seg-player3 { background: linear-gradient(90deg, #0e7490, #22d3ee); }
-#seg-player4 { background: linear-gradient(90deg, #581c87, #c084fc); }
-
-/* ── Hex map layout ───────────────────────────── */
-.map.hex-mode {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.hex-grid-wrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.hex-row {
-  display: flex;
-  flex-direction: row;
-  gap: var(--hex-gap, 0px);
-  margin-bottom: var(--hex-row-offset, -30px);
-}
-
-.hex-row-odd {
-  margin-left: var(--hex-half-w, 68px);
-}
-
-.hex-mode .space {
-  flex: 0 0 auto;
-  width: var(--hex-w, 138px);
-  height: var(--hex-h, 159px);
-  aspect-ratio: unset;
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-  border-radius: 0;
-  box-shadow: none;
-  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
-}
-
-/* Inset box-shadow renders inside clip-path; z-index elevates over sibling hexes */
-.hex-mode .clicked-space {
-  box-shadow: inset 0 0 35px rgba(255, 255, 255, 0.9);
-  filter: drop-shadow(0 0 10px white) drop-shadow(0 0 5px white);
-  z-index: 2;
-}
-.hex-row:has(.clicked-space) { z-index: 2; }
-
-.hex-mode .new-space {
-  border: none;
-  box-shadow: inset 0 0 28px rgba(255, 215, 0, 0.9);
-  filter: drop-shadow(0 0 8px gold) drop-shadow(0 0 4px gold);
-  z-index: 1;
-}
-.hex-row:has(.new-space) { z-index: 1; }
-
-/* ── Triangle map layout ──────────────────────── */
-.map.tri-mode {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.tri-grid-wrapper {
-  position: relative;
-  width: var(--tri-row-w);
-  height: var(--tri-total-h);
-}
-
-.tri-mode .space {
-  position: absolute;
-  width: var(--tri-w);
-  height: var(--tri-h);
-  aspect-ratio: unset;
-  border-radius: 0;
-  box-shadow: none;
-  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
-  display: flex;
-  justify-content: center;
-}
-
-.tri-mode [data-orientation="up"] {
-  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
-  align-items: flex-end;
-  padding-bottom: 10%;
-}
-
-.tri-mode [data-orientation="down"] {
-  clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
-  align-items: flex-start;
-  padding-top: 10%;
-}
-
-.tri-mode .clicked-space {
-  box-shadow: inset 0 0 35px rgba(255, 255, 255, 0.9);
-  filter: drop-shadow(0 0 10px white) drop-shadow(0 0 5px white);
-  z-index: 2;
-}
-
-.tri-mode .new-space {
-  border: none;
-  box-shadow: inset 0 0 28px rgba(255, 215, 0, 0.9);
-  filter: drop-shadow(0 0 8px gold) drop-shadow(0 0 4px gold);
-  z-index: 1;
-}
-
-
-.p3-control {
-  display: none;
-}
-
-.p4-control {
-  display: none;
-}
-
-.footer {
-  grid-area: foot;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 4px 6px 2px;
-  font-size: 0.75em;
-  color: var(--footer-text);
-}
-.footer a {
-  color: var(--footer-link);
-}
-#version {
-  cursor: pointer;
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--version-color);
-  border: 1px solid var(--version-border);
-  padding: 2px 10px;
-  border-radius: 3px;
-  letter-spacing: 0.08em;
-  transition: color 0.15s, border-color 0.15s;
-}
-#version:hover {
-  color: var(--version-hover-color);
-  border-color: var(--version-hover-border);
-  text-decoration: none;
-}
-
-/* ── Changelog modal ───────────────────────────────── */
-#changelog-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(10, 8, 7, 0.85);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  animation: modal-backdrop-in 0.2s ease;
-}
-#changelog-modal[hidden] {
-  display: none;
-}
-#changelog-dialog {
-  position: relative;
-  width: min(460px, 92vw);
-  max-height: 80vh;
-  background: url(../images/largeimage.jpg);
-  border: 3px double rgba(184, 134, 47, 0.75);
-  border-radius: 4px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.75), inset 0 0 60px rgba(0, 0, 0, 0.12);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: modal-dialog-in 0.22s ease;
-}
-#changelog-header {
+/* ── Wordmark (bible §2) ───────────────────────────────────
+   One <h1> holding both halves, so the accessible name is the complete
+   phrase. The full title always travels together — a live Google Play
+   game owns the bare name "Isle Raid" (#43).                        */
+.masthead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px 10px;
-  border-bottom: 2px solid rgba(184, 134, 47, 0.45);
+  gap: 12px;
+  padding: 8px 14px 4px;
 }
-#changelog-header h2 {
+.masthead h1, #setup-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1em;
-  color: var(--ink);
-  text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.45);
-  letter-spacing: 0.05em;
+  font: 400 1.45rem/1.05 var(--font-display);
+  color: var(--gold-bright);
 }
-#changelog-close {
+h1 small, #setup-title small {
+  display: block;
+  margin-bottom: 0.4em;
+  font: 400 0.62rem/1 var(--font-mono);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+/* ── Buttons ───────────────────────────────────────────── */
+button { font-family: inherit; cursor: pointer; }
+
+.button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--bg-1);
+  color: var(--parchment);
+  font: 400 1.05rem/1.2 var(--font-display);
+  transition: background-color 0.15s;
+}
+.button:hover    { background: #33251a; }
+.button:active   { transform: translateY(1px); }
+.button:disabled { opacity: 0.4; cursor: default; transform: none; }
+.button.ready, dialog .button { background: var(--gold-bright); color: var(--bg-0); }
+.button.ready:hover, dialog .button:hover { background: var(--torch-core); }
+.orders .button.ready { box-shadow: 0 0 0 2px var(--ink); }
+
+.quiet-btn {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
   background: none;
-  border: 1px solid rgba(184, 134, 47, 0.45);
-  color: var(--ink-soft);
-  font-family: var(--font-display);
-  font-size: 0.95em;
-  width: 28px;
-  height: 28px;
-  border-radius: 3px;
-  cursor: pointer;
-  display: flex;
+  color: var(--parchment);
+  font-size: 0.95rem;
+}
+.quiet-btn:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+
+/* ── Standings ─────────────────────────────────────────── */
+.standings { padding: 4px 14px 10px; }
+.scores {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.score {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 8px;
   align-items: center;
-  justify-content: center;
-  transition: background 0.15s;
+  line-height: 1.2;
+  opacity: 0.72;
 }
-#changelog-close:hover {
-  background: rgba(184, 134, 47, 0.25);
+.score.current { opacity: 1; }
+.score.out     { opacity: 0.4; }
+.score svg   { width: 18px; grid-row: span 2; }
+.score .pole { stroke: var(--parchment-3); stroke-width: 2; }
+.score .cloth { fill: var(--cloth); }
+.score .who  { font-size: 0.9rem; white-space: nowrap; }
+.score small { display: none; }
+/* Counted, so mono (§3). */
+.score .count { font: 0.8rem var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score .count strong { font-size: 1rem; }
+
+#score-bar { display: flex; gap: 2px; height: 6px; margin-top: 8px; border-radius: 3px; overflow: hidden; }
+#score-bar div { flex: 0 1 0; background: var(--cloth); transition: flex-grow 0.4s ease; }
+
+/* ── The sea ───────────────────────────────────────────────
+   Exempt from the franchise palette; see CLAUDE.md. The SVG is a square
+   chart that letterboxes itself; `overflow: visible` lets its waves run
+   out to the edges of whatever box it is given.                       */
+.map-area {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--map-bg);
+  box-shadow: inset 0 0 90px rgba(1, 22, 56, 0.55);
 }
-#changelog-body {
-  overflow-y: auto;
-  padding: 14px 20px 20px;
+.map { display: block; width: 100%; height: 100%; padding: 6px; overflow: visible; }
+
+.waves { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: 0.13; }
+.routes line { stroke: #dff4ff; stroke-width: 4; stroke-dasharray: 2 13; stroke-linecap: round; opacity: 0.55; }
+.routes .open-route { stroke: var(--torch-core); stroke-width: 7; stroke-dasharray: 14 12; opacity: 1; }
+
+.space { outline: none; -webkit-tap-highlight-color: transparent; }
+.hit      { fill: transparent; }
+.shallows { fill: #5fd6e6; opacity: 0.26; }
+.sand     { fill: var(--sand); }
+.land     { fill: var(--soil, var(--land-free)); transition: fill 0.3s; }
+
+.flag  { display: none; }
+.space:is(.player1, .player2, .player3, .player4) .flag { display: block; }
+.flag .pole  { stroke: #2a1a0e; stroke-width: 5; stroke-linecap: round; }
+.flag .cloth, .boat .cloth { fill: var(--cloth); stroke: #1d1007; stroke-width: 2.5; stroke-linejoin: round; }
+
+/* A number the player counts — mono and tabular (§3). */
+.crew {
+  font: 700 50px var(--font-mono);
+  text-anchor: middle;
+  fill: #fffaf0;
+  stroke: #1d1007;
+  stroke-width: 9;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+}
+/* No crew, no number: an untouched island already says so. */
+.empty .crew { display: none; }
+.space:not(.empty) .shore-palm { display: none; }
+
+.ring { fill: none; stroke: none; stroke-width: 7; pointer-events: none; }
+.can-raid .ring { stroke: var(--torch-core); stroke-dasharray: 10 14; stroke-linecap: round; }
+.new-space .ring     { stroke: var(--torch-core); }
+.clicked-space .ring { stroke: #fff; stroke-width: 9; }
+.space:focus-visible .ring { stroke: var(--focus); stroke-width: 12; stroke-dasharray: none; }
+.can-raid, .new-space, .clicked-space { cursor: pointer; }
+@media (hover: hover) {
+  .can-raid:hover .ring, .new-space:hover .ring { stroke: #fff; stroke-dasharray: none; }
+}
+
+.odds { display: none; pointer-events: none; }
+.new-space .odds:has(text:not(:empty)) { display: block; }
+.odds rect { fill: #17110d; stroke: var(--torch-core); stroke-width: 3; }
+.odds text { font: 700 29px var(--font-mono); text-anchor: middle; fill: var(--torch-core); }
+
+/* Each of these answers something that just happened on that island. */
+.taken .flag       { animation: raise 0.45s cubic-bezier(0.2, 1.4, 0.5, 1); }
+.reinforced .crew  { animation: bump 0.25s ease-out; }
+.defended .ring    { animation: hold 0.7s ease-out; }
+@keyframes raise { from { transform: translateY(66px) scaleY(0.1); opacity: 0; } }
+@keyframes bump  { 40% { transform: scale(1.3); } }
+@keyframes hold  { from { stroke: #fff; stroke-width: 26; } to { stroke: #fff; stroke-width: 0; } }
+
+/* ── Orders: the one sheet of parchment ────────────────────
+   Fixed height in portrait so the sea never shifts between prompts
+   and dice.                                                         */
+.orders {
+  display: flex;
+  flex-direction: column;
+  height: 214px;
+  padding: 10px 14px 12px;
+  background: url(../images/largeimage.jpg) center / 700px;
   color: var(--ink);
+  border-top: 5px solid var(--cloth, var(--gold));
 }
-#changelog-body h3 {
-  font-family: var(--font-display);
-  font-size: 0.8em;
-  color: var(--ink-soft);
-  margin: 14px 0 6px;
-  letter-spacing: 0.04em;
-}
-#changelog-body h3:first-child {
-  margin-top: 0;
-}
-#changelog-body ul {
-  margin: 0 0 4px;
-  padding-left: 18px;
-}
-#changelog-body li {
-  font-size: 0.88em;
-  line-height: 1.55;
-  margin-bottom: 2px;
-}
-@keyframes modal-backdrop-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes modal-dialog-in {
-  from { opacity: 0; transform: scale(0.93) translateY(-10px); }
-  to   { opacity: 1; transform: scale(1)    translateY(0); }
-}
+.orders[data-player="player1"] { --cloth: #a9bfcc; }
+.orders[data-player="player2"] { --cloth: #e05530; }
+.orders[data-player="player3"] { --cloth: #22d3ee; }
+.orders[data-player="player4"] { --cloth: #c084fc; }
+.turns { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.turns h2 { margin: 0; font: 400 1.2rem/1.2 var(--font-display); }
+#round-counter { flex: none; font: 0.85rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.report { flex: 1; min-height: 0; padding: 6px 0; }
+#prompt { margin: 0; font-size: 1.08rem; text-wrap: pretty; }
+/* Red is reserved for harm — a refused raid, or a failed one. */
+#prompt.warn, #dice-outcome.held { color: var(--danger-deep); font-weight: 600; }
 
-/* ── Responsive breakpoints ───────────────────── */
-
-/* Short screens: the chrome gives up height before the board does. */
-@media (max-height: 820px) {
-  .wordmark h1     { font-size: 1.65rem; }
-  .wordmark img    { width: 48px; margin-right: 8px; }
-  .button          { padding: 14px 15px; }
-  .turns           { padding: 8px 15px; }
-  .scores          { padding: 8px 15px; }
-  .setup-group     { padding: 4px 8px 5px; }
-  .size-btn, .player-btn, .shape-btn, .island-btn, .bot-btn {
-    padding: 3px 11px;
-  }
+.dice-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
 }
+.dice-row .who { font-size: 0.95rem; }
+.dice { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.dice small { font-size: 0.8rem; }
+.die { width: 28px; height: 28px; }
+.dice.many { gap: 2px; }
+.dice.many .die { width: 16px; height: 16px; }
+.die rect   { fill: var(--cloth); stroke: var(--ink); stroke-width: 1.8; }
+.die circle { fill: #17110d; }
+.dice-row strong { min-width: 2.2ch; text-align: right; font: 700 1.35rem var(--font-mono); font-variant-numeric: tabular-nums; }
+#dice-outcome { margin: 2px 0 0; min-height: 1.4em; font-weight: 600; }
 
-@media (max-width: 1100px) {
-  :root { --col-word: 210px; --col-side: 260px; }
+.rules { display: none; }
+
+/* ── Footer ────────────────────────────────────────────── */
+.footer {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  padding: 2px 14px;
+  font-size: 0.9rem;
 }
+.footer a, .link-btn {
+  padding: 7px 4px;
+  border: 0;
+  background: none;
+  color: var(--parchment-3);
+  font: inherit;
+  text-decoration: none;
+}
+.footer a:hover, .link-btn:hover { color: var(--gold-bright); text-decoration: underline; }
+#version { font-family: var(--font-mono); font-size: 0.8rem; }
 
-@media (max-width: 900px) {
-  /* Not enough width for a wordmark column — give the whole top row
-     to the setup strip and let the title sit above it. */
+/* ── Dialogs ───────────────────────────────────────────── */
+dialog {
+  width: min(430px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 22px;
+  overflow-y: auto;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  background: var(--bg-1);
+  color: var(--parchment);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.7);
+}
+dialog::backdrop { background: rgba(3, 14, 32, 0.55); }
+dialog h2 { margin: 0; font: 400 1.5rem/1.15 var(--font-display); color: var(--gold-bright); }
+dialog p  { margin: 10px 0 16px; }
+dialog .quiet-btn { width: 100%; margin-top: 10px; }
+#setup-title { font-size: 2.1rem; }
+/* The start button stays in reach when the form outgrows a phone. */
+#setup .button { position: sticky; bottom: -10px; box-shadow: 0 0 0 10px var(--bg-1); }
+
+fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+legend   { padding: 0 0 5px; font-size: 0.95rem; color: var(--parchment-2); }
+#bot-rows legend { border-left: 4px solid var(--cloth); padding: 0 0 0 7px; margin-bottom: 5px; line-height: 1.1; }
+.choices { display: flex; border: 1px solid var(--edge); border-radius: 4px; }
+.choices label { flex: 1; position: relative; }
+.choices label + label { border-left: 1px solid var(--edge); }
+.choices input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.choices span  { display: grid; place-items: center; min-height: 40px; padding: 0 4px; }
+.choices input:hover + span         { color: var(--gold-bright); }
+.choices input:checked + span       { background: var(--gold); color: var(--bg-0); font-weight: 600; }
+.choices input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+dialog .hint { margin: 5px 0 0; font-size: 0.92rem; color: var(--parchment-3); }
+
+#notes-dialog { width: min(520px, calc(100vw - 24px)); }
+.notes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notes-head .quiet-btn { width: auto; margin: 0; }
+#notes-body h3 { margin: 20px 0 4px; font: 0.9rem var(--font-mono); color: var(--gold-bright); }
+#notes-body ul { margin: 12px 0 0; padding-left: 18px; }
+#notes-body li { margin-bottom: 6px; }
+
+/* ── Landscape: the sea takes the full height ──────────── */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
   .container {
-    grid-template-columns: minmax(0, 1fr) var(--col-side);
-    grid-template-areas:
-      "word word"
-      "top  top"
-      "map  side"
-      "foot foot";
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(290px, 27vw, 380px);
   }
+  .map-area  { grid-area: 1 / 1 / -1 / 2; }
+  .masthead  { padding: 18px 20px 14px; }
+  .masthead h1 { font-size: 1.9rem; }
+  .standings { padding: 4px 20px 18px; }
+  .scores    { grid-auto-flow: row; gap: 10px; }
+  .score     { grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 12px; }
+  .score svg { width: 22px; grid-row: auto; }
+  .score .who { font-size: 1.05rem; }
+  .score small { display: block; font: 0.85rem var(--font-body); color: var(--parchment-3); }
+  .score .count { text-align: right; font-size: 0.9rem; }
+  .score .count strong { font-size: 1.2rem; }
+  #score-bar { height: 8px; margin-top: 14px; }
+
+  .orders { height: auto; min-height: 0; padding: 18px 20px; overflow-y: auto; }
+  .turns h2 { font-size: 1.35rem; }
+  .report { flex: none; height: 136px; padding: 10px 0; }
+  .button { flex: none; }
+  .rules  { display: block; margin-top: 18px; border-top: 1px solid rgba(42, 32, 22, 0.35); }
+  .rules ul { margin: 12px 0 0; padding: 0; list-style: none; }
+  .rules li { margin-bottom: 8px; line-height: 1.4; }
 }
 
-/* Phones: stop pretending one screen is the right shape. Stack it,
-   let the page scroll, and size the board from its width alone. */
-@media (max-width: 680px) {
-  body {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
-
-  .container {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "word"
-      "top"
-      "map"
-      "side"
-      "foot";
-    grid-template-rows: auto auto auto auto auto;
-    height: auto;
-    gap: 10px 0;
-    padding: 10px 12px 20px;
-  }
-
-  .map-area {
-    container-type: inline-size;
-    overflow: visible;
-  }
-
-  .map {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    padding: 16px;
-    gap: 8px;
-  }
-
-  /* Width-only container here, so cqmin has no height axis to read. */
-  .space h2 {
-    font-size: clamp(0.8rem, calc(14cqw / var(--grid-cols, 4)), 1.9rem);
-  }
-
-  .side-bar {
-    width: 100%;
-    margin: 0;
-    overflow: visible;
-    border-radius: 10px;
-  }
-
-  #setup {
-    gap: 6px;
-    padding: 0;
-  }
-
-  .setup-group {
-    padding: 5px 8px 6px;
-  }
-
-  .size-btn, .bot-btn, .player-btn, .shape-btn, .island-btn {
-    padding: 4px 10px;
-    font-size: 0.8em;
-  }
-
-  .button { padding: 18px 12px; }
-  .rules  { min-height: 100px; }
-
-  .wordmark h1     { font-size: 1.5rem; }
-  .wordmark h1 small { letter-spacing: 0.24em; text-indent: 0.24em; }
-  .wordmark img    { width: 46px; margin-right: 7px; }
+/* Short landscape — a phone on its side, a squat laptop window. */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) and (max-height: 620px) {
+  .masthead  { padding: 8px 14px 6px; }
+  .masthead h1 { font-size: 1.35rem; }
+  .standings { padding: 0 14px 8px; }
+  .scores    { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+  .score     { grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px; }
+  .score svg { width: 16px; }
+  .score .who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dice-row   { min-height: 25px; }
+  .die        { width: 22px; height: 22px; }
+  .dice.many .die { width: 13px; height: 13px; }
+  #dice-outcome { margin: 0; font-size: 0.92rem; line-height: 1.2; }
+  .score .count { text-align: left; font-size: 0.8rem; }
+  .score .count strong { font-size: 1rem; }
+  #score-bar { margin-top: 6px; height: 5px; }
+  .score small { display: none; }
+  .orders    { padding: 6px 14px 8px; }
+  .report    { height: auto; flex: 1 0 58px; padding: 2px 0; }
+  .button    { min-height: 42px; padding: 6px 16px; }
+  .rules     { display: none; }
+  .footer    { padding: 0 14px; font-size: 0.8rem; }
 }
 
-@media (max-width: 400px) {
-  #setup { gap: 5px; }
-  .setup-group { padding: 4px 6px 5px; }
-  .size-btn, .bot-btn, .player-btn, .shape-btn, .island-btn { padding: 3px 7px; font-size: 0.75em; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
