@@ -1,11 +1,16 @@
 'use strict';
 
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 
 // Mirrors CHANGELOG.md — update both together when releasing.
 // Not generated from it: the game is meant to be opened as a local file, and
 // fetch() on file:// is blocked, so the notes have to be inlined here.
 const CHANGELOG = `
+  <h3>v2.0.1 — 2026-12-30</h3>
+  <ul>
+    <li>More games goes straight to nerdygerdy.net</li>
+    <li>A shared link shows a picture of the map</li>
+  </ul>
   <h3>v2.0.0 — 2026-12-29</h3>
   <ul>
     <li>The board is a sea chart now: real islands, joined by the routes you can sail</li>

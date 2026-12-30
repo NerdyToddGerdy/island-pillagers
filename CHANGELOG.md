@@ -2,6 +2,12 @@
 
 All notable changes to GerdQuest: Isle Raid are documented here.
 
+## [2.0.1] - 2026-12-30
+
+### Changed
+- More games goes straight to nerdygerdy.net
+- A shared link shows a picture of the map
+
 ## [2.0.0] - 2026-12-29
 
 ### Added
