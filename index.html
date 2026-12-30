@@ -1,136 +1,119 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GerdQuest: Isle Raid</title>
+  <meta name="description" content="GerdQuest: Isle Raid is a turn-based island raiding game for one to four players. See the odds, roll the dice, take the map.">
+  <meta name="theme-color" content="#17110d">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="shortcut icon" href="images/flag.png" />
-  <link rel="stylesheet" href="js/vendor/sweetalert2.min.css">
-  <script src="js/vendor/sweetalert2.min.js"></script>
+  <link rel="shortcut icon" href="images/flag.png">
 </head>
 <body>
-  <!-- One screen, no page scroll. `.container` is a three-column grid:
-       wordmark | setup+score bar across the top, map | side-bar below,
-       footer across the foot. The footer lives inside the container so
-       the grid owns the whole viewport height. -->
+  <!-- Two shapes, one source order. Portrait stacks the four regions and
+       gives the sea whatever height is left; landscape hands the sea the
+       full height and stacks the rest beside it. -->
   <div class="container">
 
-    <div class="wordmark">
-      <h1>
-        <small>GerdQuest</small>
-        <img src="images/flag.png" alt="">Isle Raid
-      </h1>
-    </div>
+    <header class="masthead">
+      <h1><small>GerdQuest</small> Isle Raid</h1>
+      <button type="button" class="quiet-btn" id="new-game-btn">New game</button>
+    </header>
 
-    <div id="top-bar">
-      <div id="setup">
-        <div class="setup-group">
-          <span class="setup-label">Map Size</span>
-          <div class="setup-btns">
-            <button class="size-btn active" data-cols="4">4 × 4</button>
-            <button class="size-btn" data-cols="5">5 × 5</button>
-            <button class="size-btn" data-cols="6">6 × 6</button>
-          </div>
-        </div>
-        <div class="setup-group">
-          <span class="setup-label">Players</span>
-          <div class="setup-btns">
-            <button class="player-btn active" data-num="2">2</button>
-            <button class="player-btn" data-num="3">3</button>
-            <button class="player-btn" data-num="4">4</button>
-          </div>
-        </div>
-        <div class="setup-group">
-          <span class="setup-label">Shape</span>
-          <div class="setup-btns">
-            <button class="shape-btn active" data-shape="square">Square</button>
-            <button class="shape-btn" data-shape="hex">Hex</button>
-            <button class="shape-btn" data-shape="triangle">Triangle</button>
-          </div>
-        </div>
-        <div class="setup-group">
-          <span class="setup-label">Islands</span>
-          <div class="setup-btns">
-            <button class="island-btn active" data-mode="open">Open</button>
-            <button class="island-btn" data-mode="fortified">Fortified</button>
-          </div>
-        </div>
-        <div class="setup-group" id="bot-controls">
-          <span class="setup-label">Bots</span>
-          <div class="bot-rows">
-            <div class="bot-row">
-              <span class="bot-player-label bot-p2">P2</span>
-              <button class="bot-btn active" data-player="2" data-diff="off">Off</button>
-              <button class="bot-btn" data-player="2" data-diff="easy">Easy</button>
-              <button class="bot-btn" data-player="2" data-diff="medium">Med</button>
-              <button class="bot-btn" data-player="2" data-diff="hard">Hard</button>
-            </div>
-            <div class="bot-row p3-control">
-              <span class="bot-player-label bot-p3">P3</span>
-              <button class="bot-btn active" data-player="3" data-diff="off">Off</button>
-              <button class="bot-btn" data-player="3" data-diff="easy">Easy</button>
-              <button class="bot-btn" data-player="3" data-diff="medium">Med</button>
-              <button class="bot-btn" data-player="3" data-diff="hard">Hard</button>
-            </div>
-            <div class="bot-row p4-control">
-              <span class="bot-player-label bot-p4">P4</span>
-              <button class="bot-btn active" data-player="4" data-diff="off">Off</button>
-              <button class="bot-btn" data-player="4" data-diff="easy">Easy</button>
-              <button class="bot-btn" data-player="4" data-diff="medium">Med</button>
-              <button class="bot-btn" data-player="4" data-diff="hard">Hard</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div id="score-bar">
-        <div class="score-segment" id="seg-player1"></div>
-        <div class="score-segment" id="seg-player2"></div>
-        <div class="score-segment" id="seg-player3"></div>
-        <div class="score-segment" id="seg-player4"></div>
-      </div>
-    </div>
-
-    <!-- The map is square and sized from whichever of this cell's two
-         dimensions is smaller, so it fills the height it is given
-         without ever pushing the page past one screen. -->
-    <div class="map-area">
-      <div class="map"></div>
-    </div>
-
-    <div class="side-bar">
-      <button class="button" id="end-phase-btn">⚔ End Attack</button>
-      <div class="turns">
-        <div id="player-turn"></div>
-        <div id="phase"></div>
-        <div id="round-counter">Round 1</div>
-      </div>
-      <div id="dice-result" hidden>
-        <div id="dice-attacker"></div>
-        <div id="dice-defender"></div>
-        <div id="dice-outcome"></div>
-      </div>
+    <section class="standings" aria-label="Crews">
       <div class="scores"></div>
-      <div class="rules"></div>
-      <div id="warning" hidden></div>
-    </div>
+      <div id="score-bar" aria-hidden="true"></div>
+    </section>
 
-    <div class="footer">
-      <a href="https://nerdytoddgerdy.github.io/nerdy-gerdy-games/">More Games</a>
-      &nbsp;·&nbsp;
-      <span id="version"></span>
-    </div>
-  </div>
+    <main class="map-area">
+      <svg class="map" viewBox="0 0 1000 1000" role="group" aria-label="The map"></svg>
+    </main>
 
-  <div id="changelog-modal" hidden>
-    <div id="changelog-dialog">
-      <div id="changelog-header">
-        <h2>Release Notes</h2>
-        <button id="changelog-close">✕</button>
+    <section class="orders" aria-label="Your turn">
+      <div class="turns">
+        <h2 id="player-turn"></h2>
+        <span id="round-counter">Round 1</span>
       </div>
-      <div id="changelog-body"></div>
-    </div>
+      <div class="report">
+        <p id="prompt" aria-live="polite"></p>
+        <div id="dice-result" hidden>
+          <div class="dice-row" id="dice-attacker"></div>
+          <div class="dice-row" id="dice-defender"></div>
+          <p id="dice-outcome" aria-live="polite"></p>
+        </div>
+      </div>
+      <button type="button" class="button" id="end-phase-btn">End attack</button>
+      <div class="rules" id="rules-inline"></div>
+    </section>
+
+    <footer class="footer">
+      <button type="button" class="link-btn" id="rules-btn">Rules</button>
+      <a href="https://nerdytoddgerdy.github.io/nerdy-gerdy-games/">More games</a>
+      <button type="button" class="link-btn" id="version"></button>
+    </footer>
   </div>
+
+  <dialog id="setup-dialog" aria-labelledby="setup-title">
+    <form id="setup" method="dialog">
+      <h2 id="setup-title"><small>GerdQuest</small> Isle Raid</h2>
+      <p>Raid the islands beside yours until no other crew holds one. You see the odds before you commit. The dice still decide.</p>
+
+      <fieldset>
+        <legend>Crews</legend>
+        <div class="choices">
+          <label><input type="radio" name="players" value="2"><span>2</span></label>
+          <label><input type="radio" name="players" value="3"><span>3</span></label>
+          <label><input type="radio" name="players" value="4"><span>4</span></label>
+        </div>
+      </fieldset>
+      <div id="bot-rows"></div>
+      <fieldset>
+        <legend>Map</legend>
+        <div class="choices">
+          <label><input type="radio" name="cols" value="4"><span>4 × 4</span></label>
+          <label><input type="radio" name="cols" value="5"><span>5 × 5</span></label>
+          <label><input type="radio" name="cols" value="6"><span>6 × 6</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Routes</legend>
+        <div class="choices">
+          <label><input type="radio" name="shape" value="triangle"><span>Triangle</span></label>
+          <label><input type="radio" name="shape" value="square"><span>Square</span></label>
+          <label><input type="radio" name="shape" value="hex"><span>Hex</span></label>
+        </div>
+        <p class="hint" id="shape-hint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Islands</legend>
+        <div class="choices">
+          <label><input type="radio" name="islands" value="open"><span>Open</span></label>
+          <label><input type="radio" name="islands" value="fortified"><span>Fortified</span></label>
+        </div>
+        <p class="hint" id="islands-hint"></p>
+      </fieldset>
+
+      <button type="submit" class="button" value="start">Start the raid</button>
+      <button type="submit" class="quiet-btn" value="cancel" id="setup-cancel">Back to this game</button>
+    </form>
+  </dialog>
+
+  <dialog id="end-dialog" aria-labelledby="end-title">
+    <form method="dialog">
+      <h2 id="end-title"></h2>
+      <p id="end-text"></p>
+      <button type="submit" class="button" value="again">Raid again</button>
+      <button type="submit" class="quiet-btn" value="look">Look at the map</button>
+    </form>
+  </dialog>
+
+  <dialog id="notes-dialog" aria-labelledby="notes-title">
+    <form method="dialog" class="notes-head">
+      <h2 id="notes-title"></h2>
+      <button type="submit" class="quiet-btn">Close</button>
+    </form>
+    <div id="notes-body"></div>
+  </dialog>
 
   <script src="js/app.js"></script>
 </body>

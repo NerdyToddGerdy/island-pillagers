@@ -19,10 +19,12 @@ adjacent islands and rebuilding their crews.
 - **Board shapes** square, hexagon, triangle — each with its own adjacency rule
 - **Island modes** Open (unclaimed islands start empty) or Fortified (1–6 defenders)
 
-Every one of those is chosen from the setup strip above the board, and
-**changing any of them restarts the game**. There is no mid-game
-reconfiguration: migrating a live board across a shape or size change is a
-feature nobody asked for, and the restart keeps `Game` free of migration code.
+Every one of those is chosen in the setup dialog, opened at load and from New
+game. **Changes apply when a new game starts**, never to the one in progress.
+Until v2.0.0 they sat in a strip above the board and each click restarted the
+game: that kept `Game` free of migration code, which is still true, but it put
+fourteen buttons above the board and made one stray click cost the match.
+Choices persist in `localStorage` under `isle-raid-setup`.
 
 ## Running the game
 
@@ -33,8 +35,7 @@ open index.html
 ```
 
 That property is load-bearing — see the stack exception below. Everything the
-game needs is in the repo: fonts are self-hosted, sweetalert2 is vendored in
-`js/vendor/`. Nothing but the (unwired) online module reaches the network.
+game needs is in the repo: fonts are self-hosted and there is no third-party script. Nothing but the (unwired) online module reaches the network.
 
 ## Franchise standard
 
@@ -100,9 +101,7 @@ current game, on any machine, with no install step, forever. Adopting the
 franchise stack would mean rewriting a working, deployed game for no
 player-visible benefit and no gameplay change.
 
-**What this costs, honestly.** No typechecking. No test suite. `rollDice()`
-calls `Math.random()` directly, so combat logic cannot be exercised
-deterministically without patching globals. The `Die` component (§3) is React in
+**What this costs, honestly.** No typechecking. No test suite. The `Die` component (§3) is React in
 the flagship repo and needs a vanilla port here regardless of this decision.
 
 **What would reverse it.** Any of: extracting the shared `Die`/tokens/fonts
@@ -111,17 +110,17 @@ becomes a real liability; or a backend landing (§6 Backends) with
 state-serialisation logic worth testing. If the stack is revisited, generating
 the release-notes modal from `CHANGELOG.md` at build time becomes possible too.
 
-**Not excused by this exception:** an injectable RNG. Making `rollDice()` take a
-seedable `() => number` is small, needs no build step, and is the single change
-that would make every future combat change testable. It remains worth doing.
+**The RNG is injectable.** `new Game(settings, rng)` takes a `() => number`;
+every die, fortified garrison and bot choice goes through it. Scenery and dice
+*tumbling* use `Math.random()` on purpose, so visuals never shift a seeded game.
 
 ### The board keeps the sea (bible §3)
 
-§3's palette is adopted for **everything around the board** — body, sidebar,
-setup strip, buttons, panels, warning, dice readout, release-notes modal.
+§3's palette is adopted for **everything around the board** — body, masthead,
+standings, orders panel, buttons, warnings, dice readout, dialogs.
 
-**The map is exempt.** The ocean gradient (`--map-bg`), the island gradients and
-the per-player colours stay as they are. §3's house look is "a character sheet
+**The map is exempt.** The ocean gradient (`--map-bg`), the green of unclaimed land
+and the four crew hues (slate, red, cyan, violet) are Isle Raid's own. §3's house look is "a character sheet
 lit by torchlight in a dark stone room"; Isle Raid's subject is an open sea in
 daylight, and the board is the one place where that reads as identity rather
 than inconsistency. Framing the sea in franchise chrome makes it look
@@ -156,12 +155,11 @@ Everything that changes what a player sees or does still follows §6 exactly.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The whole document: wordmark, setup strip, score bar, board, sidebar, footer, release-notes modal |
-| `js/app.js` | The entire game — bootstrap, one `Game` class, setup-strip listeners |
+| `index.html` | The whole document: masthead, standings, board, orders panel, footer, three dialogs |
+| `js/app.js` | The entire game — odds, drawing helpers, one `Game` class, settings, page listeners |
 | `js/online.js` | Firebase room/sync helpers. **Not wired up**; see Online below |
 | `js/firebase-config.js` | Gitignored. Absent on a fresh clone, by design |
-| `js/vendor/` | sweetalert2 6.4.4, JS and CSS, served locally |
-| `css/style.css` | Everything visual: franchise tokens, layout grid, three board geometries |
+| `css/style.css` | Everything visual: franchise tokens, layout grid, the sea chart |
 | `fonts/` | Five self-hosted woff2 faces, latin subset, with licence and roles recorded |
 | `CHANGELOG.md` | Mirrored by hand into the `CHANGELOG` string in `js/app.js` |
 
@@ -185,22 +183,16 @@ zero-toolchain property; keep the two in sync by hand.
 
 ### Module-level state (inside `DOMContentLoaded`)
 
-`currentCols`, `currentNumPlayers`, `currentShape`, `currentIslandMode`,
-`currentBotDiffs`, and `activeGame`. These hold the *setup strip's* state, which
-outlives any single game — that is why they sit outside `Game`. `startGame()`
-reads them, builds a new `Game`, and calls `init()`.
+`settings` and `activeGame`. `startGame()` marks the outgoing game
+`live = false`, builds a new `Game` from `settings`, and calls `init()`.
 
-`startGame()` does two non-obvious things:
+**Every timer checks `live`.** Bots and raid playback chain `setTimeout`s; a dead
+game's pending timers must not touch the new board. `Game.later()` does the check
+for you, and `async` methods re-check after each `await`. Tracking timeout IDs
+was rejected as more bookkeeping for the same result.
 
-- **Cancels the outgoing bot.** `activeGame.botActive = false` before the new
-  game is built. The bot drives itself with chained `setTimeout`s; without the
-  flag, a dead game's pending timers would fire and act on the new board.
-  Rejected the alternative — tracking and clearing timeout IDs — as more
-  bookkeeping for the same result.
-- **Clones `.map` and the End Phase button.** `Game.init()` attaches listeners to
-  both, and a new `Game` is constructed on every settings change. Replacing the
-  nodes with clones drops every stale listener at once, with no
-  `removeEventListener` bookkeeping.
+**Listeners are attached once, at page level**, and forward to `activeGame`.
+Before v2.0.0 each `Game` attached its own and nodes were cloned to shed them.
 
 ### `Game` state
 
@@ -216,7 +208,8 @@ reads them, builds a new `Game`, and calls `init()`.
 | `clickedIndex2` / `clickedUnits2` | The target island |
 | `newSoldiers` | Crew left to place this rebuild phase |
 | `botDiffs` | Per-player difficulty map, so a table can mix humans and bots |
-| `botActive` | Cleared on reset to cancel the bot's pending timeouts |
+| `live` | Cleared on reset or game over; cancels pending timers and input |
+| `busy` | A raid is playing out; input waits |
 | `onlineMode` / `localPlayer` / `roomCode` | All falsy in local play |
 
 There is no `toggle` and no `otherPlayer`. Both were two-player assumptions:
@@ -225,9 +218,10 @@ though there were only one. With 2–4 players the turn is an index into
 `activePlayers` and the opponent is "any player key that isn't the current one" —
 see `pickBotHireTarget()`.
 
-**Unit counts live in the DOM**, not in a parallel array: each `.space` holds an
-`<h2>` with its number, and ownership is a `.player1`–`.player4` class. Reads go
-through `parseInt(el.textContent)`. This is unusual and worth knowing before you
+**Unit counts live in the DOM**, not in a parallel array: each `.space` holds a
+`.crew` text node with its number, and ownership is a `.player1`–`.player4` class.
+Go through `units()`, `ownerOf()` and `setIsland()`, never the nodes directly:
+`setIsland()` also keeps the accessible label and flag in step. This is unusual and worth knowing before you
 "fix" it — it means there is exactly one source of truth for the board, and no
 render step that can disagree with it. The cost is that combat logic can't be
 tested without a DOM, which the stack exception already accepts.
@@ -247,15 +241,19 @@ there is nothing to roll against.
 
 ### Event handling
 
-**One delegated listener on `.map`, one stable listener on the End Phase
-button.** The button listener reads `this.currentPhase` to decide whether to end
-the attack or the rebuild phase.
+One delegated click listener on `.map`, one on the End button, both reading game
+state to decide what to do. `acceptsInput()` is the single gate: not over, not
+mid-raid, not a bot's turn. **Bots call `attackPhase()` and `handleHireClick()`
+directly and skip that gate**, so keep the check in the click path, not in the
+actions.
 
-This is the fix for a whole class of bug, not a style preference. The original
-jQuery version attached and detached per-element handlers as phases changed, and
-called `.off()` unconditionally — so clicking a 1-unit island (a no-op that
-should change nothing) tore down handlers and corrupted the click state. With
-delegation there is nothing to detach, so there is nothing to detach wrongly.
+### Odds
+
+`winChance(a, d)` builds both sides' exact dice distributions and sums
+P(attacker > defender); ties hold. It is exact, not sampled, so the number on the
+badge is the rule. Bible §4 asks for the real odds when it costs nothing. If the
+combat rule changes, this must change with it. It is rounded, but never to 0% or
+100%.
 
 ### Adjacency
 
@@ -273,49 +271,43 @@ shapes × three sizes would have multiplied them beyond maintaining.
   neighbour: an UP triangle shares its base with the cell below, a DOWN triangle
   with the cell above. Three neighbours, not four.
 
-### Triangle click hit-testing
+### Drawing the board
 
-Triangles are `clip-path`'d rectangles positioned every `W/2`, so **their
-bounding boxes overlap by half a triangle** and `e.target` names whichever box
-is on top rather than the shape actually clicked. `getTriangleCellFromClick()`
-converts the click to wrapper-relative coordinates, estimates a row and column,
-and runs a cross-product point-in-triangle test over the neighbours until one
-contains the point.
+The board is one SVG with a 1000×1000 viewBox. `layout()` returns island centres
+per shape; `buildGrid()` draws the same kind of island at each and a route
+between every adjacent pair. **Shape is a graph, not a tile**: it decides where
+islands sit and which routes exist, and nothing else.
 
-Rejected: rendering the board as SVG polygons, which would give correct hit
-testing for free but means rewriting all three geometries and their styling.
+This reverses an earlier decision that rejected SVG as too large a rewrite.
+Tiles needed three CSS geometries, pixel sizes recomputed on resize, and a
+point-in-triangle test because clipped triangles overlapped. Drawing islands
+removed all three, and the routes made adjacency visible, which tiles never did.
 
-### Layout — one screen, no page scroll
+- Coasts, palms and hills are random per game and carry no meaning.
+- Text and odds badges scale up as the map grows (`type` in `buildGrid()`), so a
+  6×6 still reads on a phone.
+- An empty island shows no number. The bookkeeping is still visible (§5.4):
+  no number means no crew. The DOM still holds the 0.
 
-`.container` is a three-column grid: wordmark | setup+score-bar across the top,
-board | sidebar below, footer across the foot. The footer lives *inside* the
-container so the grid owns the full viewport height.
+### Layout — one screen
 
-The board is square and sized `min(100cqw, 100cqh)` inside a
-`container-type: size` cell — it takes whichever of its cell's two dimensions is
-smaller. That is the whole trick: it fills the height left over after the chrome
-**without any resize listener and without hardcoding how tall that chrome is**,
-so adding a setup control or a sidebar panel just makes the board smaller on its
-own. Island numbers scale from the same units.
+Portrait stacks masthead, standings, sea, orders, footer, and the sea takes the
+leftover height. Landscape gives the sea the full window height and stacks the
+rest beside it. The body never scrolls in either. The SVG letterboxes itself, and
+`overflow: visible` lets its waves run to the edges of its cell.
 
-Overflow goes where it belongs: the sidebar scrolls inside itself on a short
-screen rather than pushing the page down.
+The orders panel's report area is **fixed height** so the sea does not jump when
+a prompt is replaced by dice.
 
-**Below 680px this is abandoned on purpose.** The layout stacks and the page
-scrolls, because cramming a board plus a sidebar into a phone screen makes both
-unusable. That is a decision, not an oversight — don't "restore" one-screen
-behaviour there.
-
-Hex and triangle cells are pixel-sized in JS (`applyShapeMetrics()`), so a
-viewport-sized board means they go stale on resize. A debounced `resize`
-listener recomputes them **in place**; rebuilding would reset the game.
+Phones scrolled until v2.0.0, because the setup strip and sidebar could not fit.
+Setup left the page, so the reason went with it.
 
 ### Scores
 
 Scores count **total crew, not islands held**. Island count answers "who covers
 more ground", which is the less interesting question — a player spread over 12
 islands at 1 crew each is losing badly to one holding 4 islands at 6. Crew is
-what can actually take ground, so that is what the sidebar and the proportional
+what can actually take ground, so that is what the standings and the proportional
 score bar report. The bar has no "unclaimed" segment, because crew is always
 owned by someone (v1.1.1).
 
@@ -324,8 +316,9 @@ owned by someone (v1.1.1).
 `isBotTurn()` is true for any player other than player 1 whose difficulty isn't
 `off`. Player 1 is always human.
 
-The bot drives itself with chained `setTimeout`s (`BOT_DELAY` 700ms,
-`BOT_HIRE_DELAY` 400ms) and briefly highlights its attacker before striking.
+The bot drives itself with chained `later()` calls (`BOT_DELAY` 600ms,
+`BOT_HIRE_DELAY` 300ms), shows its raider and route before striking, awaits the
+raid, and pauses longer after a roll than after an empty claim.
 The delays exist so a human can follow what happened; a bot that resolved
 instantly would just present a changed board.
 
@@ -354,24 +347,21 @@ should be local-first per §6 (Backends) before any of that happens.
 
 ### CSS notes
 
-- Player colour on the sidebar uses a data attribute, not a class:
-  `.turns[data-player="player1"]` and friends set the inset box-shadow.
-- `.space` carries `.player1`–`.player4` for ownership, `.clicked-space` for the
-  selected attacker, `.new-space` for a valid target (attack phase) or a legal
-  placement (rebuild phase).
-- Hex and triangle boards style `.space` through `.hex-mode` / `.tri-mode` on
-  `.map`, and read their dimensions from the custom properties `applyShapeMetrics()`
-  sets.
+- `--cloth` and `--soil` are set by `.player1`–`.player4` and inherited, so a
+  flag, sail, die or score picks up its crew's colour from any ancestor.
+- `.can-raid` could attack now, `.clicked-space` is the raider, `.new-space` is a
+  target (attack) or legal placement (rebuild).
+- `.taken`, `.reinforced` and `.defended` only trigger one-shot animations.
 
 ## Known costs
 
 Recorded so they're chosen, not stumbled into:
 
-- **No tests and no typechecking** (stack exception). The mitigation is an
-  injectable RNG, which is not done.
+- **No tests and no typechecking** (stack exception). Seeding the RNG makes combat
+  repeatable, but nothing exercises it automatically.
 - **`CHANGELOG.md` is duplicated by hand** into `app.js` (`file://` can't fetch).
-- **Board state lives in the DOM**, so nothing about combat is unit-testable.
-- **No persistence** — a reload is a new game, and the win modal reloads
-  deliberately as the simplest possible reset. Issue #39 covers making conquest
+- **Board state lives in the DOM**, so combat can only be tested in a browser.
+- **No persistence of a game** — a reload keeps your settings and starts a new
+  one. Issue #39 covers making conquest
   outlive the session.
 - **The online module is dead code** until #7–#11 or #42 resolve.
