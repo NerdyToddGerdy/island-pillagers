@@ -156,7 +156,9 @@ Everything that changes what a player sees or does still follows §6 exactly.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole document: masthead, standings, board, orders panel, footer, three dialogs |
-| `js/app.js` | The entire game — odds, drawing helpers, one `Game` class, settings, page listeners |
+| `js/rules.js` | Odds, adjacency, starting crew and the three bots. No DOM, so Node can run it |
+| `js/app.js` | The game — drawing helpers, one `Game` class, saved match, settings, page listeners |
+| `tools/simulate.js` | Plays bots against each other (`node tools/simulate.js`). Not part of the page |
 | `js/online.js` | Firebase room/sync helpers. **Not wired up**; see Online below |
 | `js/firebase-config.js` | Gitignored. Absent on a fresh clone, by design |
 | `css/style.css` | Everything visual: franchise tokens, layout grid, the sea chart |
@@ -183,7 +185,7 @@ zero-toolchain property; keep the two in sync by hand.
 
 ### Module-level state (inside `DOMContentLoaded`)
 
-`settings` and `activeGame`. `startGame()` marks the outgoing game
+`settings`, `activeGame` and `resumable`. `startGame()` marks the outgoing game
 `live = false`, builds a new `Game` from `settings`, and calls `init()`.
 
 **Every timer checks `live`.** Bots and raid playback chain `setTimeout`s; a dead
@@ -216,7 +218,7 @@ There is no `toggle` and no `otherPlayer`. Both were two-player assumptions:
 `toggle` was a boolean turn flag, and `otherPlayer` named "the opponent" as
 though there were only one. With 2–4 players the turn is an index into
 `activePlayers` and the opponent is "any player key that isn't the current one" —
-see `pickBotHireTarget()`.
+see `raidsFor()` in `rules.js`.
 
 **Unit counts live in the DOM**, not in a parallel array: each `.space` holds a
 `.crew` text node with its number, and ownership is a `.player1`–`.player4` class.
@@ -249,7 +251,7 @@ actions.
 
 ### Odds
 
-`winChance(a, d)` builds both sides' exact dice distributions and sums
+`winChance(a, d)`, in `rules.js`, builds both sides' exact dice distributions and sums
 P(attacker > defender); ties hold. It is exact, not sampled, so the number on the
 badge is the rule. Bible §4 asks for the real odds when it costs nothing. If the
 combat rule changes, this must change with it. It is rounded, but never to 0% or
@@ -257,8 +259,8 @@ combat rule changes, this must change with it. It is rounded, but never to 0% or
 
 ### Adjacency
 
-`getAdjacentIndices()` dispatches on `this.shape` to one of three functions.
-All three compute from row/column bounds rather than hardcoded per-index cases:
+`neighbours(shape, cols, index)` in `rules.js` covers all three shapes;
+`getAdjacentIndices()` is the game's wrapper. All three compute from row/column bounds rather than hardcoded per-index cases:
 the original had if/else chains written for one 4×4 square board, and three
 shapes × three sizes would have multiplied them beyond maintaining.
 
@@ -326,13 +328,48 @@ instantly would just present a changed board.
 | --- | --- | --- |
 | Easy | Random legal attack; 30% chance to stop early each turn | Random owned island |
 | Medium | Prefers empty islands, then any favourable attack, else random | Random frontline island |
-| Hard | Best empty island from its strongest island, else the largest favourable margin, else **stops attacking** | Weakest frontline island |
+| Hard | Only raids at 70% or better (40% from a stack of 12+), picking the best of gain against exposure | Front lines first, then toward unclaimed islands, leaning to stacks already begun |
 
-Two deliberate choices in Hard: it *declines* unfavourable attacks rather than
-spending crew on a coin flip, and it reinforces the **weakest frontline** island
-rather than its strongest or its largest. Reinforcing the interior wastes crew
-on islands nobody can reach; the weakest frontline island is where the board is
-actually going to be attacked.
+Bots live in `rules.js` and read a plain `{ owner, units, adj }` board — only
+what is on the chart. Easy and Medium are unchanged from v2.0.
+
+**Why Hard changed (v2.1, #32).** The old Hard took any favourable margin and
+reinforced its *weakest* front island. That spread crew thin, and it beat
+Medium only about half the time on open maps. Dice sums punish small gaps in
+size — a stack twice as large almost never loses — so what wins is waiting for
+odds and stacking. The weights in `raidValue()` and `hireValue()` were found by
+search and then cut to the terms that mattered; rerun `tools/simulate.js`
+before changing them. Two that matter more than they look:
+
+- **The 12-crew exception.** Without it two Hard bots can face each other for
+  ever, neither seeing 70%.
+- **Unclaimed neighbours and their defenders** in `hireValue()`. Dropping them
+  costs many matches on fortified maps.
+
+### Turn order
+
+The order is always Player 1 first. On an open map that was worth a lot —
+first of two Medium bots won about 80% on a 4×4 square — so
+`startingCrew()` gives later seats more: `[2,3]`, `[2,2,4]`, `[2,2,3,3]`.
+The third of three gets two extra because its corner is the weak one too — one
+extra left it winning 17% against a fair 33%. Fortified maps were already even
+and get none. Random turn order (#28) was rejected as
+the fix: it shares the edge out without removing it.
+
+It is not perfectly even: two players swing to the second seat by a few
+points, and individual boards still favour one seat.
+
+### The saved match
+
+`isle-raid-match` holds the match in progress; `save()` writes it whenever the
+board settles. **A roll is saved with its result before the dice are shown**
+(`saveRoll()`), so a reload cannot throw again. A reload while a boat is still
+sailing drops the raid, which is safe because nothing has been rolled. The save
+is removed when the match ends and replaced when a new one starts.
+
+It is validated on the way back in (`isValidMatch()`), since storage is
+editable. A restored match waits behind the setup dialog; Resume or Escape
+calls `resume()`, which is what restarts a bot's turn.
 
 ### Online — groundwork, not a feature
 
@@ -357,11 +394,11 @@ should be local-first per §6 (Backends) before any of that happens.
 
 Recorded so they're chosen, not stumbled into:
 
-- **No tests and no typechecking** (stack exception). Seeding the RNG makes combat
-  repeatable, but nothing exercises it automatically.
+- **No tests and no typechecking** (stack exception). `tools/simulate.js`
+  exercises `rules.js` by hand; nothing runs automatically. Its turn loop copies
+  `Game`'s, so a rule change has to be made in both.
 - **`CHANGELOG.md` is duplicated by hand** into `app.js` (`file://` can't fetch).
 - **Board state lives in the DOM**, so combat can only be tested in a browser.
-- **No persistence of a game** — a reload keeps your settings and starts a new
-  one. Issue #39 covers making conquest
-  outlive the session.
+- **Nothing outlives a match** — a reload resumes it, but issue #39 covers
+  conquest across matches.
 - **The online module is dead code** until #7–#11 or #42 resolve.

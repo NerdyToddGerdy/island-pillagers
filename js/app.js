@@ -1,11 +1,17 @@
 'use strict';
 
-const VERSION = '2.0.1';
+const VERSION = '2.1.0';
 
 // Mirrors CHANGELOG.md — update both together when releasing.
 // Not generated from it: the game is meant to be opened as a local file, and
 // fetch() on file:// is blocked, so the notes have to be inlined here.
 const CHANGELOG = `
+  <h3>v2.1.0 — 2026-12-31</h3>
+  <ul>
+    <li>The hard bot is much harder. It waits for good odds, builds big stacks on the front, and goes for crews it can knock out</li>
+    <li>Moving first is less of an edge. On an open map, players later in the turn order start with more crew</li>
+    <li>Reloading no longer loses your match. Resume it from the setup screen. A thrown die stays thrown</li>
+  </ul>
   <h3>v2.0.1 — 2026-12-30</h3>
   <ul>
     <li>More games goes straight to nerdygerdy.net</li>
@@ -105,6 +111,7 @@ const RULES = `
   <ul>
     <li><strong>Attack.</strong> An island with two or more crew can raid one it shares a route with. Each side rolls a die per crew. The higher total takes it, and a tie goes to the defender.</li>
     <li><strong>Win</strong> and half your crew moves in, rounded up. <strong>Lose</strong> and one crew is left at home. An empty island is yours without a roll.</li>
+    <li><strong>Head start.</strong> On an open map, moving first is a real edge. So later players start with more than two crew: with two players, the second has three. With three players, the third has four. With four, the third and fourth have three.</li>
     <li><strong>Rebuild.</strong> Every island you hold sends one crew. Place them before you end the turn, because any left over are lost.</li>
   </ul>
 `;
@@ -132,32 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // ── Odds ───────────────────────────────────────────────
-  // The exact chance that `a` dice out-total `d` dice, by building each
-  // side's full distribution. Memoised: the same stack sizes recur all game.
-
-  const distributions = [[1]];               // [n][total] = probability
-  function distribution(n) {
-    for (let k = distributions.length; k <= n; k++) {
-      const prev = distributions[k - 1];
-      const next = new Array(6 * k + 1).fill(0);
-      prev.forEach((p, total) => {
-        for (let face = 1; face <= 6; face++) next[total + face] += p / 6;
-      });
-      distributions.push(next);
-    }
-    return distributions[n];
-  }
-
-  function winChance(a, d) {
-    if (d === 0) return 1;
-    const defender = distribution(d);
-    let below = 0, chance = 0;
-    distribution(a).forEach((p, total) => {
-      chance += p * below;                   // P(defender < total): a tie holds
-      below  += defender[total] || 0;
-    });
-    return chance;
-  }
+  // The sums themselves live in rules.js, shared with the bots.
 
   function formatChance(p) {
     if (p === 1) return 'Free';
@@ -365,7 +347,8 @@ class Game {
     this.mapEl.querySelectorAll('.space').forEach((el, i) => {
       const player = this.playerKeys[corners.indexOf(i)] || null;
       const garrison = this.islandMode === 'fortified' ? this.d6() : 0;
-      this.setIsland(el, player, player ? 2 : garrison);
+      const seat = this.playerKeys.indexOf(player);
+      this.setIsland(el, player, player ? startingCrew(seat, this.numPlayers, this.islandMode) : garrison);
     });
   }
 
@@ -396,6 +379,7 @@ class Game {
     this.newSoldiers = owned.length;
     if (!this.isBotTurn()) owned.forEach(el => el.classList.add('new-space'));
     this.updateUI();
+    this.save();
     if (this.isBotTurn()) this.later(BOT_HIRE_DELAY, () => this.botHirePhase());
   }
 
@@ -403,7 +387,9 @@ class Game {
     this.clearSelection();
     this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.activePlayers.length;
     if (this.currentPlayerIndex === 0) this.gameRound++;
+    this.newSoldiers = 0;   // any left over are lost
     this.startAttackPhase();
+    this.save();
     this.syncOnline();
   }
 
@@ -473,6 +459,7 @@ class Game {
     if (this.newSoldiers === 0) this.clearHighlights();
     this.updateUI();
     this.updateScores();
+    this.save();
     this.syncOnline();
   }
 
@@ -525,6 +512,7 @@ class Game {
     const attackerWins  = attackerTotal > defenderTotal;
     const target = this.island(this.clickedIndex2);
     const defenderKey = this.ownerOf(target);
+    this.saveRoll(attackerWins);
 
     const show = (rowId, pk, dice, total) => {
       const extra = dice.length - MAX_DICE;
@@ -563,6 +551,7 @@ class Game {
       this.replay(target, 'defended');
       this.clickedIndex1 = this.clickedIndex2 = -1;
       this.updateScores();
+      this.save();
       this.syncOnline();
     }
   }
@@ -574,6 +563,7 @@ class Game {
     this.clickedIndex1 = this.clickedIndex2 = -1;
     this.updateScores();
     this.updateActivePlayers();
+    this.save();
     this.syncOnline();
   }
 
@@ -611,6 +601,7 @@ class Game {
     } else return;
 
     this.live = false;
+    clearMatch();
     this.clearSelection();
     this.buttonEl.disabled = true;
     // Let the last flag go up before the sheet covers it.
@@ -630,78 +621,7 @@ class Game {
 
   route(a, b) { return $(`route-${Math.min(a, b)}-${Math.max(a, b)}`); }
 
-  getAdjacentIndices(index) {
-    if (this.shape === 'hex')      return this.getHexAdjacentIndices(index);
-    if (this.shape === 'triangle') return this.getTriangleAdjacentIndices(index);
-    return this.getSquareAdjacentIndices(index);
-  }
-
-  getSquareAdjacentIndices(index) {
-    const row = Math.floor(index / this.cols);
-    const col = index % this.cols;
-    const adj = [];
-    if (row > 0)              adj.push(index - this.cols);
-    if (row < this.cols - 1)  adj.push(index + this.cols);
-    if (col > 0)              adj.push(index - 1);
-    if (col < this.cols - 1)  adj.push(index + 1);
-    return adj;
-  }
-
-  getHexAdjacentIndices(index) {
-    // Odd-r offset coordinates: odd rows shifted right
-    const r = Math.floor(index / this.cols);
-    const c = index % this.cols;
-    const adj = [];
-
-    // Left / right in same row
-    if (c > 0)             adj.push(r * this.cols + c - 1);
-    if (c < this.cols - 1) adj.push(r * this.cols + c + 1);
-
-    if (r % 2 === 0) {
-      // Even row: diagonal neighbors at c-1 and c
-      if (r > 0) {
-        if (c > 0) adj.push((r-1) * this.cols + c - 1);
-        adj.push((r-1) * this.cols + c);
-      }
-      if (r < this.cols - 1) {
-        if (c > 0) adj.push((r+1) * this.cols + c - 1);
-        adj.push((r+1) * this.cols + c);
-      }
-    } else {
-      // Odd row: diagonal neighbors at c and c+1
-      if (r > 0) {
-        adj.push((r-1) * this.cols + c);
-        if (c < this.cols - 1) adj.push((r-1) * this.cols + c + 1);
-      }
-      if (r < this.cols - 1) {
-        adj.push((r+1) * this.cols + c);
-        if (c < this.cols - 1) adj.push((r+1) * this.cols + c + 1);
-      }
-    }
-
-    return adj;
-  }
-
-  getTriangleAdjacentIndices(index) {
-    const r = Math.floor(index / this.cols);
-    const c = index % this.cols;
-    const adj = [];
-    const isUp = (r + c) % 2 === 0;
-
-    // All triangles share left and right neighbors within the same row
-    if (c > 0)              adj.push(r * this.cols + c - 1);
-    if (c < this.cols - 1)  adj.push(r * this.cols + c + 1);
-
-    // UP triangles share their base with the cell directly below;
-    // DOWN triangles share their base with the cell directly above.
-    if (isUp) {
-      if (r < this.cols - 1) adj.push((r + 1) * this.cols + c);
-    } else {
-      if (r > 0)             adj.push((r - 1) * this.cols + c);
-    }
-
-    return adj;
-  }
+  getAdjacentIndices(index) { return neighbours(this.shape, this.cols, index); }
 
   clearHighlights() {
     this.mapEl.querySelectorAll('.clicked-space, .new-space, .can-raid').forEach(el =>
@@ -817,65 +737,26 @@ class Game {
   isBotTurn() { return this.isBot(this.currentPlayer); }
 
   botAttackPhase() {
-    const options = this.getBotAttackOptions();
-
-    // Easy: 30% chance to stop attacking early. Hard: null when nothing is favourable.
-    const quits  = this.botDiffs[this.currentPlayer] === 'easy' && this.rng() < 0.3;
-    const attack = options.length && !quits ? this.pickBotAttack(options) : null;
+    const attack = BOTS[this.botDiffs[this.currentPlayer]].attack(this.board(), this.currentPlayer, this.rng);
     if (!attack) {
       this.later(BOT_DELAY, () => this.hirePhase());
       return;
     }
 
     // Show the raider and its route first, so a person can follow along
-    this.island(attack.fromIdx).classList.add('clicked-space');
-    this.route(attack.fromIdx, attack.toIdx).classList.add('open-route');
+    this.island(attack.from).classList.add('clicked-space');
+    this.route(attack.from, attack.to).classList.add('open-route');
 
     this.later(BOT_DELAY, async () => {
-      this.clickedIndex1 = attack.fromIdx;
-      this.clickedUnits1 = attack.fromUnits;
-      this.clickedIndex2 = attack.toIdx;
-      this.clickedUnits2 = attack.toUnits;
+      this.clickedIndex1 = attack.from;
+      this.clickedUnits1 = this.units(this.island(attack.from));
+      this.clickedIndex2 = attack.to;
+      this.clickedUnits2 = this.units(this.island(attack.to));
+      const rolled = this.clickedUnits2 > 0;
       await this.attackPhase();
       // A roll needs reading time; claiming an empty island doesn't.
-      this.later(attack.toUnits ? BOT_DELAY * 2 : BOT_DELAY / 2, () => this.botAttackPhase());
+      this.later(rolled ? BOT_DELAY * 2 : BOT_DELAY / 2, () => this.botAttackPhase());
     });
-  }
-
-  getBotAttackOptions() {
-    const options = [];
-    this.islandsOf(this.currentPlayer).forEach(el => {
-      const fromIdx = this.indexOf(el), fromUnits = this.units(el);
-      if (fromUnits < 2) return;
-      this.targetsOf(fromIdx).forEach(toIdx =>
-        options.push({ fromIdx, fromUnits, toIdx, toUnits: this.units(this.island(toIdx)) }));
-    });
-    return options;
-  }
-
-  pickRandom(list) { return list[Math.floor(this.rng() * list.length)]; }
-
-  pickBotAttack(options) {
-    const diff = this.botDiffs[this.currentPlayer];
-    if (diff === 'easy') return this.pickRandom(options);
-
-    const empty     = options.filter(o => o.toUnits === 0);
-    const favorable = options.filter(o => o.fromUnits > o.toUnits);
-
-    if (diff === 'medium') {
-      if (empty.length)     return this.pickRandom(empty);
-      if (favorable.length) return this.pickRandom(favorable);
-      return this.pickRandom(options);
-    }
-
-    // Hard: empty islands from the strongest source, then the widest margin,
-    // and nothing at all when no raid is favourable.
-    if (empty.length) return empty.reduce((best, o) => o.fromUnits > best.fromUnits ? o : best);
-    if (favorable.length) {
-      return favorable.reduce((best, o) =>
-        (o.fromUnits - o.toUnits) > (best.fromUnits - best.toUnits) ? o : best);
-    }
-    return null;
   }
 
   botHirePhase() {
@@ -883,22 +764,131 @@ class Game {
       this.later(BOT_DELAY, () => this.endOfRound());
       return;
     }
-    this.handleHireClick(this.pickBotHireTarget());
+    const bot = BOTS[this.botDiffs[this.currentPlayer]];
+    this.handleHireClick(this.island(bot.hire(this.board(), this.currentPlayer, this.rng)));
     this.later(BOT_HIRE_DELAY, () => this.botHirePhase());
   }
 
-  pickBotHireTarget() {
-    const owned = this.islandsOf(this.currentPlayer);
-    const diff  = this.botDiffs[this.currentPlayer];
-    if (diff === 'easy') return this.pickRandom(owned);
+  // What any player can see on the chart, in the shape the bots read.
+  board() {
+    const islands = Array.from({ length: this.gridSize }, (_, i) => this.island(i));
+    return {
+      owner: islands.map(el => this.ownerOf(el)),
+      units: islands.map(el => this.units(el)),
+      adj:   islands.map((_, i) => this.getAdjacentIndices(i)),
+    };
+  }
 
-    // Frontline: islands beside at least one other crew
-    const frontline = owned.filter(el => this.targetsOf(this.indexOf(el)).some(i => this.ownerOf(this.island(i))));
-    const pool = frontline.length ? frontline : owned;
-    if (diff === 'medium') return this.pickRandom(pool);
-    return pool.reduce((weakest, el) => this.units(el) < this.units(weakest) ? el : weakest);
+  // ── Saving the match ───────────────────────────────────
+  // Written whenever the board settles. The one exception is a roll, which
+  // is written with its result the moment the dice are thrown — before they
+  // are shown — so reloading can never buy a second throw.
+
+  snapshot() {
+    const { owner, units } = this.board();
+    return {
+      v: 1,
+      settings: { cols: this.cols, players: this.numPlayers, shape: this.shape,
+                  islands: this.islandMode, bots: this.botDiffs },
+      owner, units,
+      active: [...this.activePlayers],
+      turn:   this.currentPlayerIndex,
+      phase:  this.currentPhase,
+      round:  this.gameRound,
+      crew:   this.newSoldiers,
+    };
+  }
+
+  save() { if (this.live) writeMatch(this.snapshot()); }
+
+  saveRoll(attackerWins) {
+    const m = this.snapshot(), from = this.clickedIndex1, to = this.clickedIndex2;
+    if (attackerWins) {
+      const moving = Math.ceil(m.units[from] / 2);
+      m.units[from] -= moving;
+      m.units[to]    = moving;
+      m.owner[to]    = this.currentPlayer;
+      m.active = m.active.filter(pk => m.owner.includes(pk));
+      m.turn   = m.active.indexOf(this.currentPlayer);
+    } else {
+      m.units[from] = 1;
+    }
+    writeMatch(m);
+  }
+
+  restore(m) {
+    this.activePlayers      = [...m.active];
+    this.currentPlayerIndex = m.turn;
+    this.currentPlayer      = this.activePlayers[this.currentPlayerIndex];
+    this.currentPhase       = m.phase;
+    this.gameRound          = m.round;
+    this.newSoldiers        = m.crew;
+    m.units.forEach((units, i) => this.setIsland(this.island(i), m.owner[i], units));
+    this.mapEl.querySelectorAll('.taken').forEach(el => el.classList.remove('taken'));
+    this.updateUI();
+    this.updateScores();
+  }
+
+  // Pick a restored match up where it stopped, once nothing covers the map.
+  resume() {
+    if (this.currentPhase === 'attack') {
+      this.startAttackPhase();
+      return;
+    }
+    if (this.isBotTurn()) this.later(BOT_HIRE_DELAY, () => this.botHirePhase());
+    else if (this.newSoldiers > 0) this.islandsOf(this.currentPlayer).forEach(el => el.classList.add('new-space'));
+    this.updateUI();
   }
 }
+
+  // ── The saved match ────────────────────────────────────
+  // Read back from storage, so nothing in it is trusted.
+
+  const MATCH_KEY = 'isle-raid-match';
+
+  // True when one crew is left, or only bots are.
+  function isOver(m) {
+    return m.active.length < 2 ||
+      m.active.every(pk => pk !== 'player1' && (m.settings.bots[pk] || 'off') !== 'off');
+  }
+
+  function writeMatch(m) {
+    try {
+      if (isOver(m)) localStorage.removeItem(MATCH_KEY);
+      else localStorage.setItem(MATCH_KEY, JSON.stringify(m));
+    } catch { /* not remembered */ }
+  }
+
+  function clearMatch() {
+    try { localStorage.removeItem(MATCH_KEY); } catch { /* nothing to clear */ }
+  }
+
+  function readMatch() {
+    try {
+      const raw = localStorage.getItem(MATCH_KEY);
+      if (!raw || raw.length > 20000) return null;
+      const m = JSON.parse(raw);
+      return isValidMatch(m) ? m : null;
+    } catch { return null; }
+  }
+
+  function isValidMatch(m) {
+    const whole = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+    const s = m && m.v === 1 && m.settings;
+    if (!s || ![4, 5, 6].includes(s.cols) || ![2, 3, 4].includes(s.players) ||
+        !['square', 'hex', 'triangle'].includes(s.shape) || !['open', 'fortified'].includes(s.islands) ||
+        !s.bots || !['player2', 'player3', 'player4'].every(pk => Object.hasOwn(BOT_LABELS, s.bots[pk]))) return false;
+
+    const keys = PLAYER_KEYS.slice(0, s.players), size = s.cols * s.cols;
+    const { owner, units, active } = m;
+    if (![owner, units].every(list => Array.isArray(list) && list.length === size)) return false;
+    if (!Array.isArray(active) || new Set(active).size !== active.length ||
+        !active.every(pk => keys.includes(pk) && owner.includes(pk))) return false;
+    if (!owner.every((pk, i) => whole(units[i], pk === null ? 0 : 1, 10000) &&
+                                (pk === null || active.includes(pk)))) return false;
+    return whole(m.turn, 0, active.length - 1) && ['attack', 'hire'].includes(m.phase) &&
+      whole(m.round, 1, 1000000) && whole(m.crew, 0, m.phase === 'hire' ? size : 0) && !isOver(m);
+  }
 
   // ── Settings ───────────────────────────────────────────
   // Remembered between visits. Storage can throw (private windows,
@@ -922,10 +912,17 @@ class Game {
 
   let activeGame = null;
 
-  function startGame() {
+  let resumable = false;   // a restored match, waiting for the setup dialog to close
+
+  function startGame(match = null) {
     if (activeGame) activeGame.live = false;   // pending timers check this and stop
-    activeGame = new Game(settings);
-    activeGame.init();
+    activeGame = new Game(match ? match.settings : settings);
+    if (match) {
+      activeGame.buildGrid();
+      activeGame.restore(match);
+    } else {
+      activeGame.init();
+    }
   }
 
   const setupForm = $('setup');
@@ -948,16 +945,25 @@ class Game {
     ['cols', 'players', 'shape', 'islands'].forEach(k => { setupForm.elements[k].value = String(settings[k]); });
     PLAYER_KEYS.slice(1).forEach(pk => { setupForm.elements[pk].value = settings.bots[pk]; });
     $('setup-cancel').hidden = firstTime || !activeGame.live;
+    $('setup-resume').hidden = !resumable;
+    if (resumable) $('setup-resume').textContent = `Resume your raid — round ${activeGame.gameRound}`;
     refreshSetup();
     $('setup-dialog').returnValue = '';
     $('setup-dialog').showModal();
-    setupForm.querySelector('.button').focus();
+    setupForm.querySelector('.button:not([hidden])').focus();
     $('setup-dialog').scrollTop = 0;
   }
 
   setupForm.addEventListener('change', refreshSetup);
+  $('setup-resume').addEventListener('click', () => $('setup-dialog').close('resume'));
   $('setup-dialog').addEventListener('close', () => {
-    if ($('setup-dialog').returnValue !== 'start') return;
+    const resume = resumable;
+    resumable = false;
+    if ($('setup-dialog').returnValue !== 'start') {
+      // Resume, or Escape: either way the saved match carries on.
+      if (resume) activeGame.resume();
+      return;
+    }
     const f = setupForm.elements;
     settings.cols    = Number(f.cols.value);
     settings.players = Number(f.players.value);
@@ -965,7 +971,9 @@ class Game {
     settings.islands = f.islands.value;
     PLAYER_KEYS.slice(1).forEach(pk => { settings.bots[pk] = f[pk].value; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch { /* not remembered */ }
+    clearMatch();
     startGame();
+    activeGame.save();
   });
 
   $('end-dialog').addEventListener('close', () => {
@@ -1002,7 +1010,9 @@ class Game {
   $('version').textContent = `v${VERSION}`;
   $('rules-inline').innerHTML = RULES;
 
-  startGame();
+  const saved = readMatch();
+  resumable = saved !== null;
+  startGame(saved);
   openSetup(true);
 
 }); // DOMContentLoaded
