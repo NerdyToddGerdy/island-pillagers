@@ -72,10 +72,11 @@ function neighbours(shape, cols, index) {
 }
 
 // Moving first is worth a lot on an open map, where it means reaching empty
-// islands first. The back half of the turn order starts with one extra crew.
-// A fortified map is already even, so it gets none.
+// islands first, so later seats start with more. Indexed by players, then
+// seat. A fortified map is already even, so everyone there starts with two.
+const OPEN_START = { 2: [2, 3], 3: [2, 2, 4], 4: [2, 2, 3, 3] };
 function startingCrew(seat, players, islands) {
-  return islands === 'open' && seat >= Math.ceil(players / 2) ? 3 : 2;
+  return islands === 'open' ? OPEN_START[players][seat] : 2;
 }
 
 // ── Bots ───────────────────────────────────────────────

@@ -10,7 +10,7 @@ All notable changes to GerdQuest: Isle Raid are documented here.
 
 ### Changed
 - The hard bot is much harder: it only raids on good odds (or from a very big stack), weighs what each move leaves exposed, goes for crews it can knock out, and builds up its front lines. Easy and Medium play as before
-- On an open map the last crew in the turn order starts with three crew instead of two (the last two, with four players), because moving first was worth too much
+- On an open map, later players start with more crew, because moving first was worth too much: the second of two starts with three, the third of three with four, and the third and fourth of four with three
 - The odds, map adjacency and bots moved to `js/rules.js`
 
 ## [2.0.1] - 2026-12-30

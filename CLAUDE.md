@@ -350,12 +350,14 @@ before changing them. Two that matter more than they look:
 
 The order is always Player 1 first. On an open map that was worth a lot —
 first of two Medium bots won about 80% on a 4×4 square — so
-`startingCrew()` gives the back half of the order one extra crew. Fortified
-maps were already even and get none. Random turn order (#28) was rejected as
+`startingCrew()` gives later seats more: `[2,3]`, `[2,2,4]`, `[2,2,3,3]`.
+The third of three gets two extra because its corner is the weak one too — one
+extra left it winning 17% against a fair 33%. Fortified maps were already even
+and get none. Random turn order (#28) was rejected as
 the fix: it shares the edge out without removing it.
 
 It is not perfectly even: two players swing to the second seat by a few
-points, and three or four players still have a favoured seat.
+points, and individual boards still favour one seat.
 
 ### The saved match
 

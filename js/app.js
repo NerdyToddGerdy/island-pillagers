@@ -9,7 +9,7 @@ const CHANGELOG = `
   <h3>v2.1.0 — 2026-12-31</h3>
   <ul>
     <li>The hard bot is much harder. It waits for good odds, builds big stacks on the front, and goes for crews it can knock out</li>
-    <li>Moving first is less of an edge. On an open map the last crew in the turn order starts with three crew — the last two, with four players</li>
+    <li>Moving first is less of an edge. On an open map, players later in the turn order start with more crew</li>
     <li>Reloading no longer loses your match. Resume it from the setup screen. A thrown die stays thrown</li>
   </ul>
   <h3>v2.0.1 — 2026-12-30</h3>
@@ -111,7 +111,7 @@ const RULES = `
   <ul>
     <li><strong>Attack.</strong> An island with two or more crew can raid one it shares a route with. Each side rolls a die per crew. The higher total takes it, and a tie goes to the defender.</li>
     <li><strong>Win</strong> and half your crew moves in, rounded up. <strong>Lose</strong> and one crew is left at home. An empty island is yours without a roll.</li>
-    <li><strong>Head start.</strong> On an open map, moving first is a real edge. So the last crew in the turn order starts with three crew instead of two — with four players, the last two do.</li>
+    <li><strong>Head start.</strong> On an open map, moving first is a real edge. So later players start with more than two crew: with two players, the second has three. With three players, the third has four. With four, the third and fourth have three.</li>
     <li><strong>Rebuild.</strong> Every island you hold sends one crew. Place them before you end the turn, because any left over are lost.</li>
   </ul>
 `;
