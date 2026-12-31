@@ -361,8 +361,9 @@ dialog h2 { margin: 0; font: 400 1.5rem/1.15 var(--font-display); color: var(--g
 dialog p  { margin: 10px 0 16px; }
 dialog .quiet-btn { width: 100%; margin-top: 10px; }
 #setup-title { font-size: 2.1rem; }
+#setup-resume { margin-bottom: 16px; }
 /* The start button stays in reach when the form outgrows a phone. */
-#setup .button { position: sticky; bottom: -10px; box-shadow: 0 0 0 10px var(--bg-1); }
+#setup .button[value="start"] { position: sticky; bottom: -10px; box-shadow: 0 0 0 10px var(--bg-1); }
 
 fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
 legend   { padding: 0 0 5px; font-size: 0.95rem; color: var(--parchment-2); }

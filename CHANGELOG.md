@@ -2,6 +2,17 @@
 
 All notable changes to GerdQuest: Isle Raid are documented here.
 
+## [2.1.0] - 2026-12-31
+
+### Added
+- The match in progress is saved, and the setup screen offers to resume it after a reload. A roll is saved as it is thrown, so reloading never buys a second one
+- `tools/simulate.js` plays the bots against each other with the game's own rules
+
+### Changed
+- The hard bot is much harder: it only raids on good odds (or from a very big stack), weighs what each move leaves exposed, goes for crews it can knock out, and builds up its front lines. Easy and Medium play as before
+- On an open map the last crew in the turn order starts with three crew instead of two (the last two, with four players), because moving first was worth too much
+- The odds, map adjacency and bots moved to `js/rules.js`
+
 ## [2.0.1] - 2026-12-30
 
 ### Changed
