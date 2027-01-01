@@ -2,6 +2,11 @@
 
 All notable changes to GerdQuest: Isle Raid are documented here.
 
+## [2.2.1] - 2026-12-31
+
+### Changed
+- On wide screens the side panel shows four short reminders with drawn icons in place of the full rules, which stay under Rules
+
 ## [2.2.0] - 2026-12-31
 
 ### Added

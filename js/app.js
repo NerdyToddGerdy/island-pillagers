@@ -1,11 +1,15 @@
 'use strict';
 
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 
 // Mirrors CHANGELOG.md — update both together when releasing.
 // Not generated from it: the game is meant to be opened as a local file, and
 // fetch() on file:// is blocked, so the notes have to be inlined here.
 const CHANGELOG = `
+  <h3>v2.2.1 — 2026-12-31</h3>
+  <ul>
+    <li>Beside the map, four short reminders replace the full rules. The full rules are still under Rules</li>
+  </ul>
   <h3>v2.2.0 — 2026-12-31</h3>
   <ul>
     <li>The setup screen shows the map you are about to raid. It redraws as you pick the crews, size, routes and islands</li>
@@ -1064,7 +1068,6 @@ class Game {
   $('rules-btn').addEventListener('click', () => openNotes('Rules', RULES));
   $('version').addEventListener('click', () => openNotes('Release notes', CHANGELOG));
   $('version').textContent = `v${VERSION}`;
-  $('rules-inline').innerHTML = RULES;
 
   const saved = readMatch();
   resumable = saved !== null;

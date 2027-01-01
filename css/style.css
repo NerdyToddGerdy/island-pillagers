@@ -323,7 +323,7 @@ button { font-family: inherit; cursor: pointer; }
 .dice-row strong { min-width: 2.2ch; text-align: right; font: 700 1.35rem var(--font-mono); font-variant-numeric: tabular-nums; }
 #dice-outcome { margin: 2px 0 0; min-height: 1.4em; font-weight: 600; }
 
-.rules { display: none; }
+.reminders { display: none; }
 
 /* ── Footer ────────────────────────────────────────────── */
 .footer {
@@ -472,9 +472,10 @@ dialog .hint { margin: 5px 0 0; font-size: 0.92rem; color: var(--parchment-3); }
   .turns h2 { font-size: 1.35rem; }
   .report { flex: none; height: 136px; padding: 10px 0; }
   .button { flex: none; }
-  .rules  { display: block; margin-top: 18px; border-top: 1px solid rgba(42, 32, 22, 0.35); }
-  .rules ul { margin: 12px 0 0; padding: 0; list-style: none; }
-  .rules li { margin-bottom: 8px; line-height: 1.4; }
+  .reminders { display: grid; gap: 14px; margin: 20px 0 0; padding: 18px 0 0; list-style: none; border-top: 1px solid rgba(42, 32, 22, 0.35); }
+  .reminders li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: center; line-height: 1.35; }
+  .reminders svg { width: 26px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .reminders circle { fill: var(--ink); stroke: none; }
 }
 
 /* Short landscape — a phone on its side, a squat laptop window. */
@@ -497,7 +498,7 @@ dialog .hint { margin: 5px 0 0; font-size: 0.92rem; color: var(--parchment-3); }
   .orders    { padding: 6px 14px 8px; }
   .report    { height: auto; flex: 1 0 58px; padding: 2px 0; }
   .button    { min-height: 42px; padding: 6px 16px; }
-  .rules     { display: none; }
+  .reminders { display: none; }
   .footer    { padding: 0 14px; font-size: 0.8rem; }
 }
 
