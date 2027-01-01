@@ -79,7 +79,7 @@
   /* Isle Raid exception: the sea. */
   --map-bg: linear-gradient(145deg, #0096c7 0%, #0077b6 40%, #023e8a 100%);
 
-  /* This title's parchment is a photographic texture (largeimage.jpg,
+  /* This title's parchment is a photographic texture (largeimage.webp,
      roughly #c9ab80) — darker than the franchise --parchment #e9ddc2.
      --danger reads at only 2.9:1 on it, so danger *text* on parchment
      uses a deepened variant. Surfaces and borders still use --danger. */
@@ -289,7 +289,7 @@ button { font-family: inherit; cursor: pointer; }
   flex-direction: column;
   height: 214px;
   padding: 10px 14px 12px;
-  background: url(../images/largeimage.jpg) center / 700px;
+  background: url(../images/largeimage.webp) center / 700px;
   color: var(--ink);
   border-top: 5px solid var(--cloth, var(--gold));
 }
