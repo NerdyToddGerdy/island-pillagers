@@ -1,11 +1,18 @@
 'use strict';
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 
 // Mirrors CHANGELOG.md — update both together when releasing.
 // Not generated from it: the game is meant to be opened as a local file, and
 // fetch() on file:// is blocked, so the notes have to be inlined here.
 const CHANGELOG = `
+  <h3>v2.2.0 — 2026-12-31</h3>
+  <ul>
+    <li>The setup screen shows the map you are about to raid. It redraws as you pick the crews, size, routes and islands</li>
+    <li>Each route choice has its shape drawn beside it</li>
+    <li>The setup screen has its own More games link</li>
+    <li>Setup is tidier, one line per choice, and Start the raid stays on screen</li>
+  </ul>
   <h3>v2.1.0 — 2026-12-31</h3>
   <ul>
     <li>The hard bot is much harder. It waits for good odds, builds big stacks on the front, and goes for crews it can knock out</li>
@@ -197,11 +204,119 @@ document.addEventListener('DOMContentLoaded', () => {
   const dieSvg = face => `<svg class="die" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="6"/>${
     DIE_PIPS[face].map(i => `<circle cx="${7.5 + (i % 3) * 7.5}" cy="${7.5 + Math.floor(i / 3) * 7.5}" r="2.7"/>`).join('')}</svg>`;
 
+  // ── The chart ──────────────────────────────────────────
+  // One drawing for the board and for the setup preview. Everything that
+  // only affects looks comes from `seed`, never from the game's rng, so the
+  // preview and the board started from it have the same coasts.
+
+  function seeded(seed) {                                   // mulberry32
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const newSeed = () => Math.floor(Math.random() * 4294967296);
+
+  // Starting crews go in the corners: TL, BR, TR, BL.
+  const cornerIslands = cols => [0, cols * cols - 1, cols - 1, cols * cols - cols];
+
+  // Island centres in the 1000×1000 chart. Shape decides where islands sit
+  // and which routes join them; it no longer decides what they look like.
+  function layout(shape, n, random) {
+    const p = 1000 / n, cells = Array.from({ length: n * n }, (_, i) => [Math.floor(i / n), i % n]);
+    if (shape === 'hex') {
+      const px = 1000 / (n + 0.5);
+      return { radius: px * 0.36, centres: cells.map(([r, c]) => [(c + 0.5 + (r % 2) * 0.5) * px, (r + 0.5) * p]) };
+    }
+    if (shape === 'triangle') {
+      return { radius: p * 0.33, centres: cells.map(([r, c]) =>
+        [(c + 0.5) * p, (r + 0.5 + ((r + c) % 2 === 0 ? 0.11 : -0.11)) * p]) };
+    }
+    const drift = () => (random() - 0.5) * p * 0.08;
+    return { radius: p * 0.36, centres: cells.map(([r, c]) => [(c + 0.5) * p + drift(), (r + 0.5) * p + drift()]) };
+  }
+
+  function drawChart(shape, cols, seed) {
+    const random = seeded(seed);
+    const rand = (lo, hi) => lo + random() * (hi - lo);
+    const { radius: R, centres } = layout(shape, cols, random);
+
+    // Waves run well past the chart so the sea fills whatever box it is in.
+    let waves = '';
+    for (let i = 0; i < 170; i++) {
+      const x = rand(-900, 1900).toFixed(0), y = rand(-500, 1500).toFixed(0);
+      waves += `M${x} ${y}q9-9 18 0t18 0`;
+    }
+
+    const links = [];
+    centres.forEach(([x, y], a) => neighbours(shape, cols, a).forEach(b => {
+      if (b < a) return;
+      const [x2, y2] = centres[b];
+      links.push({ a, b, ends: `x1="${x}" y1="${y}" x2="${x2}" y2="${y2}"` });
+    }));
+
+    // Islands shrink as the map grows; what the player reads must not.
+    const type = { 4: 1.12, 5: 1.35, 6: 1.6 }[cols];
+
+    const islands = centres.map(([x, y]) => {
+      const ph = [rand(0, 6.28), rand(0, 6.28), rand(0, 6.28)];
+      const s  = R / 90;                                       // scenery is drawn for R = 90
+      const land = coastline(R * 0.84, ph);
+      const side = random() < 0.5 ? -1 : 1;
+      const scenery =
+        (random() < 0.6
+          ? `<use href="#hill" transform="translate(${side * 36} -14) scale(.95)"/>`
+          : `<use href="#palm" transform="translate(${side * 44} -6) scale(.9)"/>`) +
+        `<use href="#palm" transform="translate(${-side * 44} ${rand(-14, 0).toFixed(0)}) scale(${rand(.85, 1.05).toFixed(2)})"/>` +
+        `<use class="shore-palm" href="#palm" transform="translate(${-side * rand(20, 34).toFixed(0)} 52) scale(.7)"/>`;
+      return {
+        at: `translate(${x.toFixed(1)} ${y.toFixed(1)})`,
+        body: `
+          <circle class="hit" r="${(R * 1.36).toFixed(1)}"/>
+          <path class="shallows" d="${coastline(R * 1.2, ph)}"/>
+          <path class="shallows" d="${coastline(R * 1.09, ph)}"/>
+          <path class="sand" d="${coastline(R * 0.97, ph)}"/>
+          <path class="land" d="${land}"/>
+          <path d="${land}" fill="url(#shade)"/>
+          <g transform="scale(${s.toFixed(3)})">
+            ${scenery}
+            <g class="flag"><path class="pole" d="M0-22V-88"/><path class="cloth" d="M1-87C15-94 26-80 44-86L38-72L44-58C26-52 15-66 1-59Z"/></g>
+            <g transform="translate(0 ${10 + 12 * type}) scale(${type})"><text class="crew" y="9">0</text></g>
+            <circle class="ring" r="104"/>
+            <g class="odds" transform="translate(0 84) scale(${type})"><rect x="-46" y="-21" width="92" height="42" rx="21"/><text y="11"></text></g>
+          </g>`,
+      };
+    });
+
+    return { radius: R, centres, waves: `<path class="waves" d="${waves}"/>`, links, islands };
+  }
+
+  // The board a new game would start with. It borrows the main map's <defs>.
+  // A fortified garrison is rolled when the game starts, so it shows as "?".
+  function previewChart({ shape, cols, players, islands }, seed) {
+    const chart = drawChart(shape, cols, seed);
+    const corners = cornerIslands(cols);
+    return chart.waves +
+      `<g class="routes">${chart.links.map(({ ends }) => `<line ${ends}/>`).join('')}</g>` +
+      chart.islands.map(({ at, body }, i) => {
+        const corner = corners.indexOf(i);
+        const seat = corner < players ? corner : -1;
+        const crew = seat >= 0 ? startingCrew(seat, players, islands) : islands === 'fortified' ? '?' : 0;
+        return `<g class="space ${seat >= 0 ? PLAYER_KEYS[seat] : crew === 0 ? 'empty' : ''}" transform="${at}">` +
+          body.replace('>0</text>', `>${crew}</text>`) + '</g>';
+      }).join('');
+  }
+
 class Game {
   // `rng` is injectable so combat can be replayed: pass a seeded
   // () => number and every die, defender and bot choice repeats.
-  constructor({ cols = 4, players = 2, shape = 'square', islands = 'open', bots = {} } = {}, rng = Math.random) {
+  // `seed` fixes the scenery only; see drawChart().
+  constructor({ cols = 4, players = 2, shape = 'square', islands = 'open', bots = {} } = {}, rng = Math.random, seed = newSeed()) {
     this.rng        = rng;
+    this.seed       = seed;
     this.cols       = cols;
     this.gridSize   = cols * cols;
     this.numPlayers = players;
@@ -264,86 +379,17 @@ class Game {
 
   // ── Bootstrap ──────────────────────────────────────────
 
-  // Island centres in the 1000×1000 chart. Shape decides where islands sit
-  // and which routes join them; it no longer decides what they look like.
-  layout() {
-    const n = this.cols, p = 1000 / n;
-    if (this.shape === 'hex') {
-      const px = 1000 / (n + 0.5);
-      this.radius = px * 0.36;
-      this.centres = Array.from({ length: this.gridSize }, (_, i) => {
-        const r = Math.floor(i / n), c = i % n;
-        return [(c + 0.5 + (r % 2) * 0.5) * px, (r + 0.5) * p];
-      });
-    } else if (this.shape === 'triangle') {
-      this.radius = p * 0.33;
-      this.centres = Array.from({ length: this.gridSize }, (_, i) => {
-        const r = Math.floor(i / n), c = i % n;
-        return [(c + 0.5) * p, (r + 0.5 + ((r + c) % 2 === 0 ? 0.11 : -0.11)) * p];
-      });
-    } else {
-      this.radius = p * 0.36;
-      const drift = () => (Math.random() - 0.5) * p * 0.08;   // looks only, so not this.rng
-      this.centres = Array.from({ length: this.gridSize }, (_, i) =>
-        [(i % n + 0.5) * p + drift(), (Math.floor(i / n) + 0.5) * p + drift()]);
-    }
-  }
-
   buildGrid() {
-    this.layout();
-    const R = this.radius;
-    const rand = (lo, hi) => lo + Math.random() * (hi - lo);   // scenery only
+    const chart = drawChart(this.shape, this.cols, this.seed);
+    this.radius  = chart.radius;
+    this.centres = chart.centres;
+    this.mapEl.innerHTML = DEFS + chart.waves +
+      `<g class="routes">${chart.links.map(({ a, b, ends }) => `<line id="route-${a}-${b}" ${ends}/>`).join('')}</g>` +
+      chart.islands.map(({ at, body }, i) =>
+        `<g class="space empty" id="space-${i}" transform="${at}" role="button" tabindex="0">${body}</g>`).join('') +
+      '<g class="boats"></g>';
 
-    // Waves run well past the chart so the sea fills whatever box it is in.
-    let waves = '';
-    for (let i = 0; i < 170; i++) {
-      const x = rand(-900, 1900).toFixed(0), y = rand(-500, 1500).toFixed(0);
-      waves += `M${x} ${y}q9-9 18 0t18 0`;
-    }
-
-    let routes = '';
-    this.centres.forEach(([x, y], a) => this.getAdjacentIndices(a).forEach(b => {
-      if (b < a) return;
-      const [x2, y2] = this.centres[b];
-      routes += `<line id="route-${a}-${b}" x1="${x}" y1="${y}" x2="${x2}" y2="${y2}"/>`;
-    }));
-
-    // Islands shrink as the map grows; what the player reads must not.
-    const type = { 4: 1.12, 5: 1.35, 6: 1.6 }[this.cols];
-
-    const islands = this.centres.map(([x, y], i) => {
-      const ph = [rand(0, 6.28), rand(0, 6.28), rand(0, 6.28)];
-      const s  = R / 90;                                       // scenery is drawn for R = 90
-      const land = coastline(R * 0.84, ph);
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const scenery =
-        (Math.random() < 0.6
-          ? `<use href="#hill" transform="translate(${side * 36} -14) scale(.95)"/>`
-          : `<use href="#palm" transform="translate(${side * 44} -6) scale(.9)"/>`) +
-        `<use href="#palm" transform="translate(${-side * 44} ${rand(-14, 0).toFixed(0)}) scale(${rand(.85, 1.05).toFixed(2)})"/>` +
-        `<use class="shore-palm" href="#palm" transform="translate(${-side * rand(20, 34).toFixed(0)} 52) scale(.7)"/>`;
-      return `
-        <g class="space empty" id="space-${i}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" role="button" tabindex="0">
-          <circle class="hit" r="${(R * 1.36).toFixed(1)}"/>
-          <path class="shallows" d="${coastline(R * 1.2, ph)}"/>
-          <path class="shallows" d="${coastline(R * 1.09, ph)}"/>
-          <path class="sand" d="${coastline(R * 0.97, ph)}"/>
-          <path class="land" d="${land}"/>
-          <path d="${land}" fill="url(#shade)"/>
-          <g transform="scale(${s.toFixed(3)})">
-            ${scenery}
-            <g class="flag"><path class="pole" d="M0-22V-88"/><path class="cloth" d="M1-87C15-94 26-80 44-86L38-72L44-58C26-52 15-66 1-59Z"/></g>
-            <g transform="translate(0 ${10 + 12 * type}) scale(${type})"><text class="crew" y="9">0</text></g>
-            <circle class="ring" r="104"/>
-            <g class="odds" transform="translate(0 84) scale(${type})"><rect x="-46" y="-21" width="92" height="42" rx="21"/><text y="11"></text></g>
-          </g>
-        </g>`;
-    }).join('');
-
-    this.mapEl.innerHTML = `${DEFS}<path class="waves" d="${waves}"/><g class="routes">${routes}</g>${islands}<g class="boats"></g>`;
-
-    // Place starting crews at corners: TL, BR, TR, BL
-    const corners = [0, this.gridSize - 1, this.cols - 1, this.gridSize - this.cols];
+    const corners = cornerIslands(this.cols);
     this.mapEl.querySelectorAll('.space').forEach((el, i) => {
       const player = this.playerKeys[corners.indexOf(i)] || null;
       const garrison = this.islandMode === 'fortified' ? this.d6() : 0;
@@ -914,9 +960,11 @@ class Game {
 
   let resumable = false;   // a restored match, waiting for the setup dialog to close
 
-  function startGame(match = null) {
+  let chartSeed = newSeed();   // the scenery shown in setup, and then played on
+
+  function startGame(match = null, seed = newSeed()) {
     if (activeGame) activeGame.live = false;   // pending timers check this and stop
-    activeGame = new Game(match ? match.settings : settings);
+    activeGame = new Game(match ? match.settings : settings, Math.random, seed);
     if (match) {
       activeGame.buildGrid();
       activeGame.restore(match);
@@ -935,10 +983,16 @@ class Game {
     </fieldset>`).join('');
 
   function refreshSetup() {
-    const count = Number(setupForm.elements.players.value);
+    const f = setupForm.elements;
+    const count = Number(f.players.value);
     $('bot-rows').querySelectorAll('fieldset').forEach((row, i) => { row.hidden = i + 2 > count; });
     $('shape-hint').textContent   = HINTS[setupForm.elements.shape.value];
     $('islands-hint').textContent = HINTS[setupForm.elements.islands.value];
+
+    const choice = { cols: Number(f.cols.value), players: count, shape: f.shape.value, islands: f.islands.value };
+    $('setup-preview').innerHTML = previewChart(choice, chartSeed);
+    $('setup-preview').setAttribute('aria-label',
+      `Preview: ${choice.cols} by ${choice.cols} map, ${choice.shape} routes, ${count} crews, ${choice.islands} islands`);
   }
 
   function openSetup(firstTime = false) {
@@ -947,11 +1001,13 @@ class Game {
     $('setup-cancel').hidden = firstTime || !activeGame.live;
     $('setup-resume').hidden = !resumable;
     if (resumable) $('setup-resume').textContent = `Resume your raid — round ${activeGame.gameRound}`;
+    chartSeed = newSeed();
     refreshSetup();
     $('setup-dialog').returnValue = '';
     $('setup-dialog').showModal();
     setupForm.querySelector('.button:not([hidden])').focus();
     $('setup-dialog').scrollTop = 0;
+    $('setup-options').scrollTop = 0;
   }
 
   setupForm.addEventListener('change', refreshSetup);
@@ -972,7 +1028,7 @@ class Game {
     PLAYER_KEYS.slice(1).forEach(pk => { settings.bots[pk] = f[pk].value; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch { /* not remembered */ }
     clearMatch();
-    startGame();
+    startGame(null, chartSeed);
     activeGame.save();
   });
 

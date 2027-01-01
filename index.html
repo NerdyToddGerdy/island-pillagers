@@ -64,9 +64,17 @@
 
   <dialog id="setup-dialog" aria-labelledby="setup-title">
     <form id="setup" method="dialog">
-      <h2 id="setup-title"><small>GerdQuest</small> Isle Raid</h2>
-      <p>Raid the islands beside yours until no other crew holds one. You see the odds before you commit. The dice still decide.</p>
+      <div class="setup-head">
+        <h2 id="setup-title"><small>GerdQuest</small> Isle Raid</h2>
+        <a href="https://nerdygerdy.net/">More games</a>
+      </div>
       <button type="button" class="button" id="setup-resume" hidden>Resume your raid</button>
+      <div class="preview">
+        <svg class="chart-preview" id="setup-preview" viewBox="0 0 1000 1000" role="img" aria-label="Preview of the map"></svg>
+      </div>
+
+      <div id="setup-options">
+      <p>Raid the islands beside yours until no other crew holds one. You see the odds before you commit. The dice still decide.</p>
 
       <fieldset>
         <legend>Crews</legend>
@@ -88,9 +96,9 @@
       <fieldset>
         <legend>Routes</legend>
         <div class="choices">
-          <label><input type="radio" name="shape" value="triangle"><span>Triangle</span></label>
-          <label><input type="radio" name="shape" value="square"><span>Square</span></label>
-          <label><input type="radio" name="shape" value="hex"><span>Hex</span></label>
+          <label><input type="radio" name="shape" value="triangle"><span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3L18 17H2Z"/></svg>Triangle</span></label>
+          <label><input type="radio" name="shape" value="square"><span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 3.5h13v13h-13Z"/></svg>Square</span></label>
+          <label><input type="radio" name="shape" value="hex"><span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3h8l4 7-4 7H6l-4-7Z"/></svg>Hex</span></label>
         </div>
         <p class="hint" id="shape-hint"></p>
       </fieldset>
@@ -103,8 +111,12 @@
         <p class="hint" id="islands-hint"></p>
       </fieldset>
 
-      <button type="submit" class="button" value="start">Start the raid</button>
-      <button type="submit" class="quiet-btn" value="cancel" id="setup-cancel">Back to this game</button>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="button" value="start">Start the raid</button>
+        <button type="submit" class="quiet-btn" value="cancel" id="setup-cancel">Back to this game</button>
+      </div>
     </form>
   </dialog>
 

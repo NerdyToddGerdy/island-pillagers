@@ -2,6 +2,16 @@
 
 All notable changes to GerdQuest: Isle Raid are documented here.
 
+## [2.2.0] - 2026-12-31
+
+### Added
+- The setup screen shows a preview of the map you are about to play, drawn like the board. It redraws as you pick crews, size, routes and islands. Fortified defenders show as "?" until the game rolls them
+- The Triangle, Square and Hex choices carry a drawing of their shape
+- A More games link on the setup screen, back to nerdygerdy.net
+
+### Changed
+- Setup is one line per choice, sits in two columns on wide screens, and keeps Start the raid on screen
+
 ## [2.1.0] - 2026-12-31
 
 ### Added

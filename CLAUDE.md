@@ -112,7 +112,14 @@ the release-notes modal from `CHANGELOG.md` at build time becomes possible too.
 
 **The RNG is injectable.** `new Game(settings, rng)` takes a `() => number`;
 every die, fortified garrison and bot choice goes through it. Scenery and dice
-*tumbling* use `Math.random()` on purpose, so visuals never shift a seeded game.
+*tumbling* stay off it on purpose, so visuals never shift a seeded game.
+
+**One drawing for the board and the setup preview.** `drawChart(shape, cols,
+seed)` lays out and draws the chart; `Game.buildGrid()` and `previewChart()`
+both call it. Setup picks a scenery seed when it opens and hands it to the game
+it starts, so the preview has the same coasts as the board. Fortified garrisons
+are not rolled early (toggling options must not let a player shop for them), so
+the preview shows "?". A restored match gets fresh scenery; the seed is not saved.
 
 ### The board keeps the sea (bible §3)
 

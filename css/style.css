@@ -360,10 +360,75 @@ dialog::backdrop { background: rgba(3, 14, 32, 0.55); }
 dialog h2 { margin: 0; font: 400 1.5rem/1.15 var(--font-display); color: var(--gold-bright); }
 dialog p  { margin: 10px 0 16px; }
 dialog .quiet-btn { width: 100%; margin-top: 10px; }
+/* ── Setup ─────────────────────────────────────────────────
+   Title, preview and Start stay put; only the options scroll, and only
+   when the window is too short to hold them.                          */
+#setup-dialog { max-width: calc(100vw - 24px); padding: 12px 14px; }
+#setup-dialog[open] { display: flex; flex-direction: column; }
+#setup { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#setup > * { flex: none; }
 #setup-title { font-size: 2.1rem; }
-#setup-resume { margin-bottom: 16px; }
-/* The start button stays in reach when the form outgrows a phone. */
-#setup .button[value="start"] { position: sticky; bottom: -10px; box-shadow: 0 0 0 10px var(--bg-1); }
+#setup-title small { margin-bottom: 0.25em; }
+#setup-resume { margin: 0; padding-inline: 8px; }
+/* The footer is behind the dialog, so the way back sits beside the title. */
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setup-head a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--parchment-3);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.setup-head a:hover { color: var(--gold-bright); text-decoration: underline; }
+
+/* The preview is the board in miniature: same sea, same islands. */
+.preview {
+  height: clamp(132px, 25dvh, 250px);
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--map-bg);
+}
+.chart-preview { display: block; width: 100%; height: 100%; padding: 4px; overflow: visible; }
+/* Heavier than on the board, so routes and numbers survive the small size. */
+.chart-preview .routes line { stroke-width: 9; stroke-dasharray: 4 18; opacity: 0.85; }
+.chart-preview .crew { font-size: 74px; stroke-width: 12; }
+
+#setup > #setup-options { flex: 0 1 auto; min-height: 96px; overflow-y: auto; padding: 3px; margin: -3px; }
+#setup-options > p { margin: 0 0 10px; }
+
+/* One line per choice: its name, then the options. */
+#setup fieldset { margin: 0 0 6px; }
+#setup legend { float: left; width: 4.75rem; padding: 0; line-height: 46px; }
+#setup #bot-rows legend { padding-left: 7px; margin: 3px 0; line-height: 40px; white-space: nowrap; }
+#setup .choices { margin-left: 4.75rem; }
+#setup .choices span { min-height: 44px; padding: 0 2px; }
+#setup .choices svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+#setup [name="shape"] + span { display: flex; align-items: center; justify-content: center; gap: 4px; }
+#setup .hint { margin: 3px 0 0 4.75rem; line-height: 1.25; }
+
+.actions { display: flex; gap: 10px; }
+.actions .button { flex: 1; }
+#setup .actions .quiet-btn { flex: 1; width: auto; margin: 0; min-height: 48px; }
+#setup .button { min-height: 48px; }
+
+/* Wide enough to sit side by side: preview left, choices right. */
+@media (min-width: 640px) {
+  #setup-dialog { width: min(800px, calc(100vw - 24px)); padding: 16px 20px; }
+  #setup {
+    display: grid;
+    grid-template: "title title" auto "resume resume" auto "preview options" minmax(0, 1fr) "preview actions" auto
+                   / minmax(0, 5fr) minmax(320px, 6fr);
+    column-gap: 18px;
+  }
+  .setup-head     { grid-area: title; }
+  #setup-resume   { grid-area: resume; margin: 0; }
+  .preview        { grid-area: preview; height: auto; min-height: 0; aspect-ratio: 1; align-self: center; max-height: 100%; width: 100%; }
+  #setup > #setup-options { grid-area: options; min-height: 0; }
+  .actions        { grid-area: actions; }
+}
 
 fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
 legend   { padding: 0 0 5px; font-size: 0.95rem; color: var(--parchment-2); }
